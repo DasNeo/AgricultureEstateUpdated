@@ -12,7 +12,7 @@ Open **Actions → Prepare Bannerlord update PR → Run workflow**, select the d
 
 The workflow creates a branch and PR that pins the exact NuGet reference version in `BannerlordVersion.props`. It then builds and tests that PR commit and attaches a **Bannerlord initial compatibility** status with a link to the logs. The PR remains open even if compilation fails. Fix any API changes manually on the PR branch, review the changes, and merge when ready. There are no AI actions or automatic source patches.
 
-**Check Bannerlord compatibility** checks subsequent PR updates using the pinned references. Depending on GitHub's policy, a bot-created PR's automatic checks may require approval; the manual preparation workflow performs its own initial validation regardless.
+**Check Bannerlord compatibility** checks subsequent PR updates using the pinned references. It also builds and tests every other PR: when a PR has no `BannerlordVersion.props`, it uses the newest `Bannerlord.ReferenceAssemblies` version published on NuGet (beta included; stable wins over a beta of the same version). Those PRs only get a build and test run, never a preview or release. Depending on GitHub's policy, a bot-created PR's automatic checks may require approval; the manual preparation workflow performs its own initial validation regardless.
 
 Successful builds also create or update **one GitHub prerelease per open version PR**, tagged `pr-<number>-preview`. Download its ZIP from Releases to test before merging. The tag, ZIP, checksum, and notes are updated for each successful build; notes identify the exact PR commit and source workflow. Failed builds leave the previous successful preview available, so check its commit before testing. Previews never become the latest release.
 
