@@ -22,6 +22,38 @@ After installing these changes, existing PRs can stay open. Run **Actions → Ch
 
 Closing a version PR removes its temporary prerelease and tag. Merging also removes the preview; the separate merged-release workflow still rebuilds and publishes the reviewed merge commit. Release immutability must remain disabled for rolling previews. If a preview has been made immutable, cleanup/update stops instead of modifying it.
 
+### Mirror previews to Nexus Mods
+
+Each version PR's preview can be mirrored to its own file on the Nexus Mods page, for example "AgricultureEstate for Bannerlord 1.3.15". Every successful preview asks for approval before uploading, so approve only builds you have tested in-game. The mirror uses the official [Nexus Mods upload action](https://github.com/Nexus-Mods/upload-action) (beta, v3 API).
+
+One-time setup:
+
+1. Create a Nexus Mods API key at <https://www.nexusmods.com/settings/api-keys>.
+2. In **Settings → Environments**, create an environment named `nexus`. Add yourself under **Required reviewers**, restrict deployments to the default branch, and add the key as the environment secret `NEXUSMODS_API_KEY`. The workflow refuses to upload if the environment has no required reviewers.
+
+For each game version you want to mirror:
+
+1. Upload the PR's preview ZIP by hand once. Nexus Mods can only add versions to an existing file; it cannot create new files through the API.
+2. Copy the file ID from **Files → Advanced** on the mod page, or from the file's edit menu on **Manage Files**.
+3. Add it to [`.github/nexus-files.json`](../.github/nexus-files.json) on the default branch. Keys are `x.y.z` for a stable game version, `x.y.z-beta` for a beta, or an exact reference package:
+
+   ```json
+   {
+     "files": {
+       "1.3.15": { "file_id": 12345, "update_mod_version": true },
+       "1.5.4-beta": { "file_id": 12346, "category": "optional" }
+     }
+   }
+   ```
+
+   `category` defaults to `main`. Set `update_mod_version` to `true` for one file only, usually the newest stable game version, because the mod page has a single version field.
+
+After each successful preview publication, **Manage Bannerlord PR prerelease** looks up the game version in the mapping. Unmapped versions are skipped without asking for approval. For mapped versions, the `nexus` job waits for approval. A newer build of the same file replaces an approval that is still waiting. After approval, the job checks that the PR is still open, that the preview still points at the approved commit, and that the ZIP matches its checksum. If anything has changed, it skips the upload, because the newer build requests its own approval. It then uploads the ZIP as a new version of the mapped file and archives the previous version. The Nexus version is `<game version>.<build>`, for example `1.5.7.32` or `1.5.5.33-beta`. `<build>` is the run number of **Manage Bannerlord PR prerelease**, so it only ever increases, though not in steps of one. The ZIP is named `AgricultureEstate-<Nexus version>.zip` and the display name is `Agriculture Estate Updated <Nexus version>`. The mod `<Version>` from the csproj appears in the file description.
+
+The upload runs the default branch's scripts. Only the approved job sees the API key, and it has read-only repository access. Closing a version PR removes its GitHub preview but not its Nexus file: archive that file on Nexus Mods by hand, and remove its mapping entry.
+
+### Release merged version PRs
+
 Merging the generated version PR into the default branch triggers **Release merged Bannerlord update**. It checks that the PR changed `BannerlordVersion.props`, checks out the exact merge commit, builds and tests again, then publishes a GitHub release (still marked as a prerelease when targeting a beta game package). Closing without merging does not publish a merged release. Ordinary PRs, direct pushes, and merges to other branches do not publish through this workflow. Keep the generated `codex/bannerlord-...` branch name until merging. Merge using your GitHub account; merges performed with a workflow's `GITHUB_TOKEN` do not trigger the closed-PR release event.
 
 Accepted inputs:

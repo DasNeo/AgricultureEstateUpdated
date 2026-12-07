@@ -76,6 +76,7 @@ dotnet build AgricultureEstate.sln -c Debug -p:Platform=x64 -p:DeployToGame=true
 ## CI / release (summary — details in docs/BUILDING.md)
 - `Prepare Bannerlord update PR` (manual) creates a `codex/bannerlord-<version>-…` branch that only pins `BannerlordVersion.props`. Keep that branch name — the preview and release workflows key off the `codex/bannerlord-` prefix.
 - `Check Bannerlord compatibility` builds/tests every PR (only when `BannerlordVersion.props` exists) and publishes a rolling `pr-<n>-preview` prerelease for version PRs.
+- Each published preview can be mirrored to a Nexus Mods file. The upload is mapped by game version in `.github/nexus-files.json` and runs only after approval in the `nexus` environment.
 - Merging a version PR that changed `BannerlordVersion.props` publishes a release from the merge commit.
 - Workflow actions are pinned to commit SHAs; build jobs are read-only and privileged jobs run default-branch code only. Preserve both when editing workflows.
 
