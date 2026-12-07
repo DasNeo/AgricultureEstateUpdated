@@ -11,9 +11,14 @@ namespace AgricultureEstate
     /// </summary>
     internal static class PerkDescriptionRegistrar
     {
+        private static readonly FieldInfo? DescriptionField =
+            typeof(PropertyObject).GetField("_description", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly MethodInfo? PrimaryDescriptionSetter =
+            typeof(PerkObject).GetProperty(nameof(PerkObject.PrimaryDescription))?.GetSetMethod(true);
+
         /// <summary>
-        /// Adds the estate text to each affected perk. Called once per campaign; perks are
-        /// recreated for every campaign, so the text is not added twice.
+        /// Adds the estate text to each affected perk. Runs when a campaign session launches, after the
+        /// perks are initialized; a perk that already carries the text is skipped.
         /// </summary>
         public static void Register()
         {
@@ -29,11 +34,25 @@ namespace AgricultureEstate
             AddPerkDescription(DefaultPerks.Engineering.Foreman, new TextObject("{=agricultureestate_perk_foreman}Agriculture Estate : Completing a land clearance project adds 30 hearths to the village").ToString());
         }
 
+        /// <summary>
+        /// Appends <paramref name="description"/> to the perk's primary effect text, which the perk
+        /// tooltip shows (<c>CampaignUIHelper.GetPerkEffectText</c>), and to its general description,
+        /// which the perk selection and encyclopedia show.
+        /// </summary>
         private static void AddPerkDescription(PerkObject perk, string description)
         {
-            TextObject textObject = new TextObject(perk.Description.ToString() + "\n \n" + description);
-            typeof(PropertyObject).GetField("_description", BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).SetValue(perk, textObject);
+            if (perk?.PrimaryDescription == null || perk.PrimaryDescription.ToString().Contains(description))
+                return;
+            PrimaryDescriptionSetter?.Invoke(perk, new object[] { Append(perk.PrimaryDescription, description) });
+            if (perk.Description != null)
+                DescriptionField?.SetValue(perk, Append(perk.Description, description));
         }
+
+        /// <summary>Returns the original text, a blank line and the estate text; the original keeps its own variables.</summary>
+        private static TextObject Append(TextObject original, string description) =>
+            new TextObject("{=!}{ORIGINAL}\n \n{ESTATE}")
+                .SetTextVariable("ORIGINAL", original)
+                .SetTextVariable("ESTATE", description);
 
     }
 }
