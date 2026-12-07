@@ -1,5 +1,9 @@
 namespace AgricultureEstate
 {
+    /// <summary>
+    /// Current values of the <see cref="Settings"/>, falling back to the same defaults when MCM
+    /// settings are not available. Read on every use, so changes in MCM apply immediately.
+    /// </summary>
     internal static class EstateConfiguration
     {
         public static int PlotBuyPrice => Settings.Instance?.PlotBuyPrice ?? 800;
@@ -13,5 +17,6 @@ namespace AgricultureEstate
         public static bool AllowAllPrisonersAsSlaves => Settings.Instance?.AllowAllPrisonersAsSlaves ?? false;
         public static int InitialAvailablePlots => Settings.Instance?.InitialAvailablePlots ?? 10;
         public static int InitialAvailableUndevelopedPlots => Settings.Instance?.InitialAvailableUndevelopedPlots ?? 20;
+        public static bool EnableVillageGrowth => Settings.Instance?.EnableVillageGrowth ?? true;
     }
 }

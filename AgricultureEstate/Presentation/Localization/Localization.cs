@@ -3,8 +3,10 @@ using TaleWorlds.Localization;
 
 namespace AgricultureEstate.l18n
 {
+    /// <summary>Helpers for filling variables into translatable text.</summary>
     internal class Localization
     {
+        /// <summary>Creates a TextObject from a "{=id}Fallback" string and sets its variables. A variable named GOLD_ICON is always replaced with the gold coin icon.</summary>
         public static TextObject SetTextVariables(string text, params KeyValuePair<string, string?>[] args)
         {
             TextObject textObject = new TextObject(text);

@@ -10,6 +10,7 @@ namespace AgricultureEstate.Tests
 {
     // Exercise the production prefixes with lightweight game-boundary doubles.
     // The main project build separately checks these calls against real game assemblies.
+    [Collection(GameStaticsCollection.Name)]
     public class AutoBuySlavesTests
     {
         private readonly CharacterObject _bandit = new CharacterObject { Occupation = Occupation.Bandit };
