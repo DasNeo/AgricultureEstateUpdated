@@ -1,3 +1,4 @@
+using AgricultureEstate.Domain;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -69,7 +70,9 @@ namespace AgricultureEstate
         public string CurrentProject => this._is_title ? new TextObject("{=agricultureestate_current_project}Current Project").ToString() : _village_land?.CurrentProjectL18N.ToString() ?? "";
 
         /// <summary>Hours done over the project duration, or the column heading.</summary>
-        public string CurrentProjectProgress => this._is_title ? new TextObject("{=agricultureestate_current_project_progress}Current Project Progress").ToString() : this._village_land?.ProjectProgress.ToString() + "/" + EstateConfiguration.ProjectDurationHours;
+        public string CurrentProjectProgress => this._is_title ? new TextObject("{=agricultureestate_current_project_progress}Current Project Progress").ToString()             : this._village_land is null || this._village_land.CurrentProject == EstateProjects.None
+                ? "0/0"
+                : this._village_land.ProjectProgress.ToString() + "/" + EstateConfiguration.ProjectDurationHours;
 
         /// <summary>Closes the ledger and opens Land Management for this estate.</summary>
         public void Click()

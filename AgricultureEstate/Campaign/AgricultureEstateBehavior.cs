@@ -36,7 +36,7 @@ namespace AgricultureEstate
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, DailyTick);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, HourlyTick);
             CampaignEvents.OnNewGameCreatedEvent.AddNonSerializedListener(this, OnNewGameCreated);
-            PerkDescriptionRegistrar.Register();
+            CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, _ => PerkDescriptionRegistrar.Register());
         }
 
         private void OnNewGameCreated(CampaignGameStarter campaignGameStarter)
