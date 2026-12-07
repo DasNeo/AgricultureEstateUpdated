@@ -8,9 +8,14 @@ using TaleWorlds.Library;
 
 namespace AgricultureEstate
 {
+    /// <summary>
+    /// Marks villages where the player owns land with a second production icon on the map nameplate,
+    /// and removes it again once the land is gone.
+    /// </summary>
     [HarmonyPatch(typeof(SettlementNameplateVM), "RefreshBindValues")]
     class PartyNamePlatePatch
     {
+        /// <summary>Postfix on <c>SettlementNameplateVM.RefreshBindValues</c>: adds or removes the estate icon.</summary>
         private static void Postfix(SettlementNameplateVM __instance)
         {
             if (!__instance.Settlement.IsVillage)
@@ -30,6 +35,7 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>Returns whether the player owns any plot, developed or not, in the village.</summary>
         private static bool OwnsLand(Settlement settlement)
         {
             if (AgricultureEstateBehavior.VillageLands == null)
@@ -41,16 +47,17 @@ namespace AgricultureEstate
             return AgricultureEstateBehavior.VillageLands.TryGetValue(settlement, out villageLand) && (villageLand.OwnedPlots > 0 || villageLand.OwnedUndevelopedPlots > 0);
         }
 
+        /// <summary>Returns whether the nameplate already shows two or more production icons.</summary>
         private static bool HasTwo(
           MBBindingList<SettlementNameplateEventItemVM> eventsList)
         {
-            int num = 0;
-            foreach (SettlementNameplateEventItemVM events in (Collection<SettlementNameplateEventItemVM>)eventsList)
+            int productionIcons = 0;
+            foreach (SettlementNameplateEventItemVM events in eventsList)
             {
                 if (events.EventType == SettlementNameplateEventItemVM.SettlementEventType.Production)
-                    ++num;
+                    ++productionIcons;
             }
-            return num >= 2;
+            return productionIcons >= 2;
         }
     }
 }

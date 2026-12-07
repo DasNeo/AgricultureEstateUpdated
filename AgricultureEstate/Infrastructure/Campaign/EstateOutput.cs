@@ -1,0 +1,44 @@
+using AgricultureEstate.Domain;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using TaleWorlds.CampaignSystem.Roster;
+using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.Core;
+
+namespace AgricultureEstate
+{
+    /// <summary>Reads an estate's game state into the Domain production rules.</summary>
+    internal static class EstateOutput
+    {
+        /// <summary>Returns the player's perk multiplier for prisoner labor in <paramref name="village"/>.</summary>
+        public static float CalculateMultiplier(Village village)
+        {
+            ItemObject? primary = village.VillageType.PrimaryProduction;
+            Hero hero = Hero.MainHero;
+            return EstateProduction.CalculateMultiplier(
+                primary?.StringId,
+                primary?.Type == ItemObject.ItemTypeEnum.Horse,
+                hero.GetPerkValue(DefaultPerks.Trade.GranaryAccountant),
+                hero.GetPerkValue(DefaultPerks.Trade.TradeyardForeman),
+                hero.GetPerkValue(DefaultPerks.Riding.Breeder));
+        }
+
+        /// <summary>Returns the number of goods in the estate's stockpile.</summary>
+        public static int CountStored(VillageLand land)
+        {
+            int stored = 0;
+            foreach (ItemRosterElement element in land.Stockpile)
+                stored += element.Amount;
+            return stored;
+        }
+
+        /// <summary>Returns whether the estate produces this hour; see <see cref="EstateProduction.IsProducing"/>.</summary>
+        public static bool IsProducing(VillageLand land) =>
+            land.Village is not null && EstateProduction.IsProducing(
+                land.Prisoners.TotalManCount,
+                land.Village.VillageState == Village.VillageStates.BeingRaided || land.Village.VillageState == Village.VillageStates.Looted,
+                CountStored(land),
+                land.StorageCapacity,
+                land.SellToMarket);
+    }
+}

@@ -11,15 +11,24 @@ using TaleWorlds.Library;
 
 namespace AgricultureEstate
 {
+    /// <summary>
+    /// Lets estates with "Buy Slaves" on buy eligible prisoners when a lord sells all prisoners at the
+    /// estate village's bound town or castle, before the game's own sale runs.
+    /// </summary>
     [HarmonyPatch(typeof(SellPrisonersAction), "ApplyForAllPrisoners")]
     class SellPrisonersPatch
     {
+        /// <summary>Prefix on <c>SellPrisonersAction.ApplyForAllPrisoners</c>.</summary>
         private static void Prefix(PartyBase sellerParty)
         {
             if (CanBuyFrom(sellerParty))
                 BuyFromSale(sellerParty, sellerParty.PrisonRoster.CloneRosterData());
         }
 
+        /// <summary>
+        /// Returns whether estates may buy from this sale: the seller is a lord's party other than the
+        /// player's, standing in a town or castle.
+        /// </summary>
         internal static bool CanBuyFrom(PartyBase? sellerParty)
         {
             var party = sellerParty?.MobileParty;
@@ -28,6 +37,13 @@ namespace AgricultureEstate
                 && settlement != null && (settlement.IsTown || settlement.IsCastle);
         }
 
+        /// <summary>
+        /// For each estate around the sale's town or castle, buys offered prisoners at their ransom value
+        /// until the estate is full or the player runs out of gold. Bought prisoners are removed from both
+        /// rosters so the game's own sale does not sell or pay for them again. Manhunter makes it 20% cheaper.
+        /// </summary>
+        /// <param name="sellerParty">The selling lord's party.</param>
+        /// <param name="offeredPrisoners">Prisoners in this sale; reduced in place as estates buy them.</param>
         internal static void BuyFromSale(PartyBase sellerParty, TroopRoster offeredPrisoners)
         {
             var currentSettlement = sellerParty.MobileParty.CurrentSettlement;
@@ -37,32 +53,11 @@ namespace AgricultureEstate
                 if (!AgricultureEstateBehavior.VillageLands.TryGetValue(boundVillage.Settlement, out var land) || !land.BuySlaves)
                     continue;
 
-                int bought = 0;
-                int cost = 0;
-                int capacity = land.OwnedPlots * 10 - land.Prisoners.TotalManCount;
-                while (capacity > 0)
-                {
-                    var prisoner = GetEligiblePrisoner(offeredPrisoners, sellerPrisoners);
-                    if (prisoner == null)
-                        break;
-                    int nextCost = cost + Campaign.Current.Models.RansomValueCalculationModel.PrisonerRansomValue(prisoner, sellerParty.LeaderHero);
-                    if (nextCost > Hero.MainHero.Gold)
-                        break;
-
-                    // Remove from both rosters: the native sale must not sell or pay for this prisoner again.
-                    sellerPrisoners.AddToCounts(prisoner, -1, false, 0, 0, true, -1);
-                    offeredPrisoners.AddToCounts(prisoner, -1, false, 0, 0, true, -1);
-                    land.Prisoners.AddToCounts(prisoner, 1, false, 0, 0, true, -1);
-                    cost = nextCost;
-                    --capacity;
-                    ++bought;
-                }
+                // Removes bought prisoners from both rosters: the native sale must not sell or pay for them again.
+                (int bought, int cost) = EstatePrisonerTransfer.BuyForEstate(land, sellerPrisoners, offeredPrisoners, sellerParty.LeaderHero);
                 if (bought == 0)
                     continue;
 
-                if (Hero.MainHero.GetPerkValue(DefaultPerks.Roguery.Manhunter))
-                    cost = (int)(0.8 * cost);
-                GiveGoldAction.ApplyBetweenCharacters(Hero.MainHero, sellerParty.LeaderHero, cost, false);
                 InformationManager.DisplayMessage(new InformationMessage(
                     Localization.SetTextVariables("{=agricultureestate_boughtslaves}Your estate in {SETTLEMENT_NAME} bought a load of {SLAVE_BOUGHT_AMOUNT} slaves from {SELLER_LORD_NAME} in the markets of {SELLER_SETTLEMENT_NAME} at a cost of {PRICE}{GOLD_ICON} gold",
                     new KeyValuePair<string, string?>("SETTLEMENT_NAME", boundVillage.Name.ToString()),
@@ -73,23 +68,18 @@ namespace AgricultureEstate
                     new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString()));
             }
         }
-
-        private static CharacterObject? GetEligiblePrisoner(TroopRoster offered, TroopRoster seller)
-        {
-            foreach (TroopRosterElement entry in offered.GetTroopRoster())
-            {
-                if (entry.Number > 0 && !entry.Character.IsHero
-                    && (EstateConfiguration.AllowAllPrisonersAsSlaves || entry.Character.Occupation == Occupation.Bandit)
-                    && seller.GetTroopCount(entry.Character) > 0)
-                    return entry.Character;
-            }
-            return null;
-        }
     }
 
+    /// <summary>
+    /// Same as <see cref="SellPrisonersPatch"/> for sales of selected prisoners only.
+    /// </summary>
     [HarmonyPatch(typeof(SellPrisonersAction), "ApplyForSelectedPrisoners")]
     class SellSelectedPrisonersPatch
     {
+        /// <summary>
+        /// Prefix on <c>SellPrisonersAction.ApplyForSelectedPrisoners</c>. Works on a copy of the sale
+        /// roster, so prisoners the estates buy are taken out of the sale.
+        /// </summary>
         private static void Prefix(PartyBase sellerParty, ref TroopRoster prisoners)
         {
             if (!SellPrisonersPatch.CanBuyFrom(sellerParty) || prisoners == null)

@@ -1,0 +1,88 @@
+# AgricultureEstate — agent guide
+
+Mount & Blade II: Bannerlord single-player mod. Players buy village land, earn rent, and run prisoner-labor production from a village **Land Management** menu. Public repo (`DasNeo/AgricultureEstateUpdated`); user-facing docs live in `README.md`, build/release docs in `docs/BUILDING.md`.
+
+Deeper references:
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — layers, game boundary, patches, persistence, UI.
+- [docs/agents/bannerlord-update.md](docs/agents/bannerlord-update.md) — fixing a `codex/bannerlord-*` version-update PR.
+- [docs/ideas/](docs/ideas/) — collaborative design drafts (see "Design docs" below).
+
+## Build and test
+
+Windows, .NET SDK 10 installed; all projects target `net48`, C# 10, nullable enabled.
+
+```powershell
+dotnet build AgricultureEstate.sln -c Release -p:Platform=x64 -p:DeployToGame=false
+dotnet test AgricultureEstate.Tests/AgricultureEstate.Tests.csproj -c Release --no-build
+```
+
+Game references come from one of (first match wins):
+1. `-p:BannerlordVersion=<x.y.z.build>` or a committed `BannerlordVersion.props` → NuGet `Bannerlord.ReferenceAssemblies` (what CI uses).
+2. `BANNERLORD_GAME_DIR` env var → the installed game's `bin\Win64_Shipping_Client`.
+3. Fallback: `..\BannerlordVersionSwitcher\current` (sibling folder on the maintainer's machine).
+
+Release scripts have plain-PowerShell regression tests in `scripts/tests/` (not Pester, not run by CI). Run them when touching `scripts/`:
+```powershell
+Get-ChildItem scripts/tests/*.Tests.ps1 | ForEach-Object { & $_.FullName }
+```
+
+Release packaging (`scripts/Build-Release.ps1 -Package`) needs a fresh `artifacts/package` folder; `artifacts/` is gitignored.
+
+## Deploying to the game for in-game testing
+
+Unit tests cover only Domain/Application logic and the prisoner transfer/sale boundary. Harmony patches, Gauntlet UI, and save loading need in-game testing, which the maintainer does.
+
+To hand the maintainer a testable build, set the game path and deploy:
+```powershell
+$env:BANNERLORD_GAME_DIR = 'C:\path\to\Mount & Blade II Bannerlord'
+dotnet build AgricultureEstate.sln -c Debug -p:Platform=x64 -p:DeployToGame=true
+```
+`DeployMod` copies only the three DLLs + PDBs into `Modules\AgricultureEstate\bin\Win64_Shipping_Client`. If you changed anything under `AgricultureEstate/_Module/` (XML prefabs, strings, `SubModule.xml`, sprites), say so — those files must be copied to the game's module folder separately. Ask before deploying if `BANNERLORD_GAME_DIR` is unset rather than guessing a path. Bannerlord must be restarted to load a new build. After deploying, list what to check in-game for the change.
+
+## Project layout
+
+| Project | Role | May reference game? |
+| --- | --- | --- |
+| `AgricultureEstate.Domain` | Pure estate rules: economy, plot availability, projects, `EstateState`. | No |
+| `AgricultureEstate.Application` | Use cases (`EstateManagement`) over ports `IEstateStore`, `IEstateAccount`. | No |
+| `AgricultureEstate` | The mod: bootstrap, campaign behavior, Harmony patches, MCM settings, persistence, Gauntlet UI. Ships `_Module/` assets. | Yes |
+| `AgricultureEstate.Tests` | xUnit tests for Domain/Application; links `SellPrisonersPatch.cs` and `EstatePrisonerTransfer.cs` in with game doubles. | Only via doubles |
+
+`ArchitectureTests` fail the build if Domain/Application reference TaleWorlds, SandBox, StoryMode, MCM, or Harmony. Put new game-independent logic in Domain/Application and test it there; keep the game project a thin adapter.
+
+## Hard rules
+
+### Save compatibility — never break existing saves
+- `SaveDefiner` base ID `1436500002`, `VillageLand` class ID `1`, and the `Dictionary<Settlement, VillageLand>` container keyed `"_village_land"` must not change.
+- Never renumber, reuse, or remove `[SaveableProperty]`/`[SaveableField]` IDs on `VillageLand` (currently 1–19; next free is **20**). Don't rename or re-namespace saved types.
+- New saved state: add a new ID, and make the code tolerate the default/null value an old save will load with (see `_plot_settings_initialized` for the pattern).
+- New saved types need their own class ID in `SaveDefiner` and any new container definitions.
+- Call out any persistence change explicitly in the PR description.
+
+### Game boundary
+- Namespaces in the game project are mostly flat `AgricultureEstate` regardless of folder; `SubModule.xml` points at `AgricultureEstate.SubModule`, so don't move/rename that class.
+- Harmony patches: attribute patches are applied by `harmony.PatchAll()` in `OnSubModuleLoad`; the clan finance postfix is applied manually in `OnAfterGameInitializationFinished` (and unpatched first to avoid duplicates). Patches target private TaleWorlds methods by string name — verify names against the referenced game version.
+- Do not bundle game, Harmony, or MCM DLLs; only the mod's three assemblies ship.
+
+### Localization
+- All player-facing text uses `{=agricultureestate_<area>_<name>}Fallback text` IDs. Add every new ID to `_Module/ModuleData/Languages/std_module_strings_xml.xml`. The JP files may lag; don't machine-translate into them unless asked.
+
+### UI sprites
+- The sprite sheet PNG, its definition, and the `RuntimeDataCache/*.rdc` must change together and `GUI/AgricultureEstateAssets.json` checksums must be updated. Agents can't regenerate the `.rdc`; don't touch these without the maintainer. Validate with `./scripts/Test-ModuleAssets.ps1 -ModulePath AgricultureEstate/_Module`.
+
+### Versioning
+- Mod version appears in both `AgricultureEstate/AgricultureEstate.csproj` (`<Version>`) and `_Module/SubModule.xml` (`v`-prefixed). Keep them in sync if bumping.
+
+## CI / release (summary — details in docs/BUILDING.md)
+- `Prepare Bannerlord update PR` (manual) creates a `codex/bannerlord-<version>-…` branch that only pins `BannerlordVersion.props`. Keep that branch name — the preview and release workflows key off the `codex/bannerlord-` prefix.
+- `Check Bannerlord compatibility` builds/tests every PR (only when `BannerlordVersion.props` exists) and publishes a rolling `pr-<n>-preview` prerelease for version PRs.
+- Merging a version PR that changed `BannerlordVersion.props` publishes a release from the merge commit.
+- Workflow actions are pinned to commit SHAs; build jobs are read-only and privileged jobs run default-branch code only. Preserve both when editing workflows.
+
+## Design docs (`docs/ideas/`)
+Collaborative drafts written with the maintainer. When discussing design, update the relevant doc: record confirmed decisions in its decision tables/log, keep open questions marked as open, and note superseded decisions rather than deleting them. A design doc alone does not authorize implementation — implement only when explicitly asked.
+
+## Working conventions
+- Branch from `master` for changes (`fix/…`, `feature/…`, `ci/…`); PRs target `master`.
+- Keep `README.md` in sync when player-visible behavior, settings, or perk effects change.
+- Gameplay terms used in code: "slaves" = prisoner workers, "plots" developed vs. undeveloped, "projects" = Land Clearance / Expand Storehouse / Increase Patrols. Legacy misspellings (`Avalible…`, `ClanFiancePatch`) are load-bearing in places (save properties) — don't "fix" them on saved members.
