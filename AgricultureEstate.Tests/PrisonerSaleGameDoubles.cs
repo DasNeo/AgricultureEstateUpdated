@@ -40,11 +40,13 @@ namespace TaleWorlds.CampaignSystem
 {
     internal enum Occupation { None, Bandit }
     internal sealed class CharacterObject { public bool IsHero; public Occupation Occupation; }
+    internal sealed class Clan { }
     internal sealed class Hero
     {
         public static Hero MainHero = new Hero();
         public int Gold;
         public string Name = "Seller";
+        public Clan? Clan;
         public bool GetPerkValue(object perk) => false;
     }
     internal sealed class Campaign
@@ -68,6 +70,8 @@ namespace TaleWorlds.CampaignSystem.Party
     {
         public static readonly MobileParty MainParty = new MobileParty();
         public Settlement CurrentSettlement = null!;
+        public Clan? ActualClan;
+        public TroopRoster PrisonRoster = new TroopRoster();
     }
     internal sealed class PartyBase
     {

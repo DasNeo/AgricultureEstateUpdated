@@ -53,32 +53,11 @@ namespace AgricultureEstate
                 if (!AgricultureEstateBehavior.VillageLands.TryGetValue(boundVillage.Settlement, out var land) || !land.BuySlaves)
                     continue;
 
-                int bought = 0;
-                int cost = 0;
-                int capacity = land.OwnedPlots * 10 - land.Prisoners.TotalManCount;
-                while (capacity > 0)
-                {
-                    var prisoner = GetEligiblePrisoner(offeredPrisoners, sellerPrisoners);
-                    if (prisoner == null)
-                        break;
-                    int nextCost = cost + Campaign.Current.Models.RansomValueCalculationModel.PrisonerRansomValue(prisoner, sellerParty.LeaderHero);
-                    if (nextCost > Hero.MainHero.Gold)
-                        break;
-
-                    // Remove from both rosters: the native sale must not sell or pay for this prisoner again.
-                    sellerPrisoners.AddToCounts(prisoner, -1, false, 0, 0, true, -1);
-                    offeredPrisoners.AddToCounts(prisoner, -1, false, 0, 0, true, -1);
-                    land.Prisoners.AddToCounts(prisoner, 1, false, 0, 0, true, -1);
-                    cost = nextCost;
-                    --capacity;
-                    ++bought;
-                }
+                // Removes bought prisoners from both rosters: the native sale must not sell or pay for them again.
+                (int bought, int cost) = EstatePrisonerTransfer.BuyForEstate(land, sellerPrisoners, offeredPrisoners, sellerParty.LeaderHero);
                 if (bought == 0)
                     continue;
 
-                if (Hero.MainHero.GetPerkValue(DefaultPerks.Roguery.Manhunter))
-                    cost = (int)(0.8 * cost);
-                GiveGoldAction.ApplyBetweenCharacters(Hero.MainHero, sellerParty.LeaderHero, cost, false);
                 InformationManager.DisplayMessage(new InformationMessage(
                     Localization.SetTextVariables("{=agricultureestate_boughtslaves}Your estate in {SETTLEMENT_NAME} bought a load of {SLAVE_BOUGHT_AMOUNT} slaves from {SELLER_LORD_NAME} in the markets of {SELLER_SETTLEMENT_NAME} at a cost of {PRICE}{GOLD_ICON} gold",
                     new KeyValuePair<string, string?>("SETTLEMENT_NAME", boundVillage.Name.ToString()),
@@ -88,22 +67,6 @@ namespace AgricultureEstate
                     new KeyValuePair<string, string?>("PRICE", cost.ToString()),
                     new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString()));
             }
-        }
-
-        /// <summary>
-        /// Returns the first offered non-hero prisoner the seller still has that may work an estate
-        /// (bandits, or anyone with "Allow all prisoners as slaves"), or null.
-        /// </summary>
-        private static CharacterObject? GetEligiblePrisoner(TroopRoster offered, TroopRoster seller)
-        {
-            foreach (TroopRosterElement entry in offered.GetTroopRoster())
-            {
-                if (entry.Number > 0 && !entry.Character.IsHero
-                    && (EstateConfiguration.AllowAllPrisonersAsSlaves || entry.Character.Occupation == Occupation.Bandit)
-                    && seller.GetTroopCount(entry.Character) > 0)
-                    return entry.Character;
-            }
-            return null;
         }
     }
 

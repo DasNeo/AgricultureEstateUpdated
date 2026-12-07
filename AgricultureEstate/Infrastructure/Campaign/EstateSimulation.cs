@@ -97,8 +97,17 @@ namespace AgricultureEstate
         }
 
         /// <summary>
+        /// Returns the bandit clan of the hideout's region (the clan sharing its culture, as the game
+        /// does for hideout spawns), else the looters, else any bandit clan.
+        /// </summary>
+        private static Clan? FindRevoltBanditClan(Hideout hideout) =>
+            Clan.BanditFactions.FirstOrDefault(clan => clan.Culture == hideout.Settlement.Culture)
+            ?? Clan.BanditFactions.FirstOrDefault(clan => clan.StringId == "looters")
+            ?? Clan.BanditFactions.FirstOrDefault();
+
+        /// <summary>
         /// For estates with 20+ prisoners, rolls the revolt risk; on a hit, up to 20 prisoners become
-        /// a bandit party that raids the village, and the player is told.
+        /// a bandit party of the region's bandit clan that raids the village, and the player is told.
         /// </summary>
         private void StartSlaveRebellionTick()
         {
@@ -109,11 +118,14 @@ namespace AgricultureEstate
                 if (villageLand2.Prisoners.TotalManCount >= 20 && EstateEconomy.IsChanceHit(rng.Next(1000), villageLand2.SlaveRevoltRisk))
                 {
                     Hideout? hideout = SettlementHelper.FindNearestHideoutToSettlement(village.Settlement, MobileParty.NavigationType.Default);
-                    Clan? banditClan = Clan.BanditFactions.FirstOrDefault();
+                    Clan? banditClan = hideout == null ? null : FindRevoltBanditClan(hideout);
                     if (hideout == null || banditClan == null)
                         continue;
-                    MobileParty banditParty = BanditPartyComponent.CreateBanditParty(village.Name.ToString() + " slave revolt", banditClan,
+                    MobileParty banditParty = BanditPartyComponent.CreateBanditParty(
+                        $"agricultureestate_slave_revolt_{village.Settlement.StringId}_{rng.Next()}", banditClan,
                         hideout, false, null, village.Settlement.Position);
+                    banditParty.Party.SetCustomName(new TextObject("{=agricultureestate_slave_revolt_party_name}{VILLAGE_NAME} Slave Revolt")
+                        .SetTextVariable("VILLAGE_NAME", village.Name));
                     banditParty.InitializeMobilePartyAroundPosition(new TroopRoster(banditParty.Party), new TroopRoster(banditParty.Party), village.Settlement.Position, 1f, 0.0f);
                     banditParty.IsVisible = true;
                     while (banditParty.MemberRoster.TotalManCount < 20 && villageLand2.Prisoners.TotalManCount > 0)

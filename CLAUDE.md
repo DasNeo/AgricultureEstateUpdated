@@ -30,7 +30,7 @@ Release packaging (`scripts/Build-Release.ps1 -Package`) needs a fresh `artifact
 
 ## Deploying to the game for in-game testing
 
-Unit tests cover only Domain/Application logic and the prisoner-sale patch boundary. Harmony patches, Gauntlet UI, and save loading need in-game testing, which the maintainer does.
+Unit tests cover only Domain/Application logic and the prisoner transfer/sale boundary. Harmony patches, Gauntlet UI, and save loading need in-game testing, which the maintainer does.
 
 To hand the maintainer a testable build, set the game path and deploy:
 ```powershell
@@ -46,7 +46,7 @@ dotnet build AgricultureEstate.sln -c Debug -p:Platform=x64 -p:DeployToGame=true
 | `AgricultureEstate.Domain` | Pure estate rules: economy, plot availability, projects, `EstateState`. | No |
 | `AgricultureEstate.Application` | Use cases (`EstateManagement`) over ports `IEstateStore`, `IEstateAccount`. | No |
 | `AgricultureEstate` | The mod: bootstrap, campaign behavior, Harmony patches, MCM settings, persistence, Gauntlet UI. Ships `_Module/` assets. | Yes |
-| `AgricultureEstate.Tests` | xUnit tests for Domain/Application; links `SellPrisonersPatch.cs` in with game doubles. | Only via doubles |
+| `AgricultureEstate.Tests` | xUnit tests for Domain/Application; links `SellPrisonersPatch.cs` and `EstatePrisonerTransfer.cs` in with game doubles. | Only via doubles |
 
 `ArchitectureTests` fail the build if Domain/Application reference TaleWorlds, SandBox, StoryMode, MCM, or Harmony. Put new game-independent logic in Domain/Application and test it there; keep the game project a thin adapter.
 

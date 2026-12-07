@@ -34,9 +34,10 @@ Folders are organizational only; most types live in the flat `AgricultureEstate`
 - `EstateComposition` — builds an `EstateManagement` for a `VillageLand`, wiring `VillageLandStore`, `BannerlordEstateAccount`, and prices from `EstateConfiguration`.
 
 ### Campaign
-- `AgricultureEstateBehavior` — owns the static `VillageLands` dictionary (`Settlement → VillageLand`), registers campaign events, adds the village **Land Management** menu option, handles clan parties delivering bandit prisoners and auto-buying from visiting lords, and persists state via `SyncData` (key `"_village_land"`, dropping entries whose village has no owner).
+- `AgricultureEstateBehavior` — owns the static `VillageLands` dictionary (`Settlement → VillageLand`), registers campaign events, adds the village **Land Management** menu option, passes village entries to `EstatePrisonerTransfer`, redraws village map icons when **Estate village growth** is toggled, and persists state via `SyncData` (key `"_village_land"`, dropping entries whose village has no owner).
 - `Infrastructure/Campaign/EstateSimulation` — daily tick: prisoner decline, income collection, revolts/escapes, removing land in hostile territory (`DestroyPlotsOnWar`); hourly tick: project progress and production.
 - `EstateIncome` — rent calculation used by the simulation, the ledger, and the clan finance patch.
+- `EstatePrisonerTransfer` — which prisoners may work an estate and how they move in: free hand-off from clan lords entering the village, purchases from other lords there and in `SellPrisonersPatch`. Unit-tested via `PrisonerSaleGameDoubles`.
 - `PerkDescriptionRegistrar` — appends estate effects to vanilla perk descriptions.
 
 ### Infrastructure adapters

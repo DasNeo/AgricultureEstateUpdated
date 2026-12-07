@@ -338,9 +338,7 @@ namespace AgricultureEstate
                 PartyScreenLogic partyScreenLogic = new PartyScreenLogic();
                 try
                 {
-                    TroopRoster dummyTroopRoster = TroopRoster.CreateDummyTroopRoster();
-                    foreach (TroopRosterElement troopRosterElement in _village_land.Prisoners.GetTroopRoster())
-                        dummyTroopRoster.AddToCounts(troopRosterElement.Character, troopRosterElement.Number, false, 0, 0, true, -1);
+                    TroopRoster dummyTroopRoster = CopyRoster(_village_land.Prisoners);
 
                     PartyScreenLogicInitializationData initializationData = new PartyScreenLogicInitializationData()
                     {
@@ -432,8 +430,18 @@ namespace AgricultureEstate
                     new KeyValuePair<string, string?>("SLAVE_CAPACITY", (_village_land.OwnedPlots * 10).ToString())).ToString()));
                 return false;
             }
-            this._village_land.Prisoners = leftPrisonRoster;
+            // Copy: the party screen owns leftPrisonRoster and may keep using it after closing.
+            this._village_land.Prisoners = CopyRoster(leftPrisonRoster);
             return true;
+        }
+
+        /// <summary>Returns a new roster with the same troops, wounded counts included, not tied to any party.</summary>
+        private static TroopRoster CopyRoster(TroopRoster source)
+        {
+            TroopRoster copy = TroopRoster.CreateDummyTroopRoster();
+            foreach (TroopRosterElement element in source.GetTroopRoster())
+                copy.AddToCounts(element.Character, element.Number, false, element.WoundedNumber, 0, true, -1);
+            return copy;
         }
 
         /// <summary>Opens the stockpile as a stash. Shift-click instead moves all stockpiled goods into the player's inventory.</summary>

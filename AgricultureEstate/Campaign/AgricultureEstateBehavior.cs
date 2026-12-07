@@ -47,84 +47,36 @@ namespace AgricultureEstate
         /// <summary>Returns the estate's current daily rent. Kept for compatibility; use <see cref="EstateIncome.CalculateRent"/>.</summary>
         public static float CalculateGold(VillageLand land) => EstateIncome.CalculateRent(land);
 
-        /// <summary>
-        /// When a party enters a village with an estate: parties of the player's clan drop off eligible
-        /// prisoners for free, and other lords sell them to the estate if its "Buy Slaves" is on.
-        /// Limited by free worker capacity and, for purchases, the player's gold.
-        /// </summary>
-        private void OnSettlementEntered(MobileParty party, Settlement settlement, Hero hero)
-        {
-            CharacterObject? bandit = GetBandit(party);
-            VillageLand villageLand;
-            if (bandit == null || !VillageLands.TryGetValue(settlement, out villageLand))
-                return;
-            if (party.ActualClan == Hero.MainHero.Clan && hero != Hero.MainHero && hero != null)
-            {
-                int num1 = 0;
-                int num2 = villageLand.OwnedPlots * 10 - villageLand.Prisoners.TotalManCount;
-                while (bandit != null && num2 > 0)
-                {
-                    party.PrisonRoster.AddToCounts(bandit, -1, false, 0, 0, true, -1);
-                    villageLand.Prisoners.AddToCounts(bandit, 1, false, 0, 0, true, -1);
-                    bandit = GetBandit(party);
-                    --num2;
-                    ++num1;
-                }
-                if (num1 > 0)
-                    InformationManager.DisplayMessage(
-                        new InformationMessage(
-                            Localization.SetTextVariables("{=agricultureestate_lord_brought_prisoners}{LORD_NAME} transfered {PRIOSNER_COUNT} prisoners to your estate in {SETTLEMENT_NAME}",
-                            new KeyValuePair<string, string?>("LORD_NAME", hero.Name.ToString()),
-                            new KeyValuePair<string, string?>("PRIOSNER_COUNT", num1.ToString()),
-                            new KeyValuePair<string, string?>("SETTLEMENT_NAME", settlement.Name.ToString())).ToString()));
-            }
-            if (party.ActualClan != Hero.MainHero.Clan && villageLand.BuySlaves && hero != null)
-            {
-                int num3 = 0;
-                int num4 = 0;
-                for (int index = villageLand.OwnedPlots * 10 - villageLand.Prisoners.TotalManCount; bandit != null && index > 0 && num4 + Campaign.Current.Models.RansomValueCalculationModel.PrisonerRansomValue(bandit, hero) <= Hero.MainHero.Gold; bandit = GetBandit(party))
-                {
-                    num4 += Campaign.Current.Models.RansomValueCalculationModel.PrisonerRansomValue(bandit, hero);
-                    party.PrisonRoster.AddToCounts(bandit, -1, false, 0, 0, true, -1);
-                    villageLand.Prisoners.AddToCounts(bandit, 1, false, 0, 0, true, -1);
-                    --index;
-                    ++num3;
-                }
-                if (num3 > 0)
-                {
-                    if (Hero.MainHero.GetPerkValue(DefaultPerks.Roguery.Manhunter))
-                        num4 = (int)(0.8 * num4);
-                    GiveGoldAction.ApplyBetweenCharacters(Hero.MainHero, hero, num4, false);
-                    InformationManager.DisplayMessage(new InformationMessage(
-                        Localization.SetTextVariables("{=agricultureestate_lord_sold_prisoners}{LORD_NAME} sold {PRISONER_COUNT} prisoners to your estate in {SETTLEMENT_NAME} for {SELL_PRICE}{GOLD_ICON} gold",
-                        new KeyValuePair<string, string?>("LORD_NAME", hero.Name.ToString()),
-                        new KeyValuePair<string, string?>("PRISONER_COUNT", num3.ToString()),
-                        new KeyValuePair<string, string?>("SETTLEMENT_NAME", settlement.Name.ToString()),
-                        new KeyValuePair<string, string?>("SELL_PRICE", num4.ToString()),
-                        new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString()));
-                }
-            }
-        }
-
-        /// <summary>
-        /// Returns the first non-hero prisoner in the party that may work an estate (bandits, or any
-        /// prisoner when "Allow all prisoners as slaves" is on), or null if there is none.
-        /// </summary>
-        private CharacterObject? GetBandit(MobileParty party)
-        {
-            if (party == null || Equals(party.PrisonRoster, null))
-                return null;
-            foreach (TroopRosterElement troopRosterElement in party.PrisonRoster.GetTroopRoster())
-            {
-                if ((EstateConfiguration.AllowAllPrisonersAsSlaves || troopRosterElement.Character.Occupation == Occupation.Bandit) && !troopRosterElement.Character.IsHero)
-                    return troopRosterElement.Character;
-            }
-            return null;
-        }
+        /// <summary>Hands prisoners to the estate when a lord enters its village; see <see cref="EstatePrisonerTransfer.OnPartyEnteredVillage"/>.</summary>
+        private void OnSettlementEntered(MobileParty party, Settlement settlement, Hero hero) =>
+            EstatePrisonerTransfer.OnPartyEnteredVillage(party, settlement, hero);
 
         private void DailyTick() => LastDayTotalSales = _simulation.DailyTick();
 
-        private void HourlyTick() => _simulation.HourlyTick();
+        private void HourlyTick()
+        {
+            RefreshVillageIconsOnGrowthToggle();
+            _simulation.HourlyTick();
+        }
+
+        // "Estate village growth" value the village map icons were drawn with; null until the first tick.
+        private bool? _iconsGrowthSetting;
+
+        /// <summary>
+        /// The setting changes villages' hearth levels (<see cref="HearthLevelPatch"/>), but the game only
+        /// redraws a village icon when its level changes on its own. Redraws all village icons once
+        /// after the setting is toggled.
+        /// </summary>
+        private void RefreshVillageIconsOnGrowthToggle()
+        {
+            bool current = EstateConfiguration.EnableVillageGrowth;
+            bool changed = _iconsGrowthSetting.HasValue && _iconsGrowthSetting.Value != current;
+            _iconsGrowthSetting = current;
+            if (!changed)
+                return;
+            foreach (Village village in Village.All)
+                village.Settlement?.Party?.SetLevelMaskIsDirty();
+        }
 
         /// <summary>Adds the "Land Management" option to the village menu, which opens the estate screen.</summary>
         private void MenuItems(CampaignGameStarter campaignGameStarter) => campaignGameStarter.AddGameMenuOption("village", "village_land", new TextObject("{=agricultureestate_gamemenu_land_management}Land Management").ToString(),

@@ -72,7 +72,7 @@ namespace AgricultureEstate
             switch (SortType)
             {
                 case "Current Project":
-                    return string.Compare(x._village_land.CurrentProject, y._village_land.CurrentProject);
+                    return string.Compare(x._village_land.CurrentProjectL18N.ToString(), y._village_land.CurrentProjectL18N.ToString());
                 case "Current Project Progress":
                     return IntCompare(x._village_land.ProjectProgress, y._village_land.ProjectProgress);
                 case "Last Day Income":
