@@ -4,6 +4,7 @@ using AgricultureEstate.l18n;
 using Helpers;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
@@ -21,6 +22,7 @@ using TaleWorlds.ObjectSystem;
 
 namespace AgricultureEstate
 {
+    /// <summary>View model for the village "Land Management" screen (LandManagement.xml): plots, prisoners, stockpile and projects of one estate. Actions change the estate, then raise property changes for every bound value. Command and hint method names are bound by the prefab.</summary>
     internal class LandManagementVM : ViewModel
     {
         private int PlotBuyPrice => EstateConfiguration.PlotBuyPrice;
@@ -31,20 +33,14 @@ namespace AgricultureEstate
         private string? _settlementImageID;
         private VillageLand _village_land;
 
+        /// <summary>Creates the screen for one estate. Old saves are repaired when they load (<see cref="VillageLand.RepairAfterLoad"/>).</summary>
         public LandManagementVM(VillageLand villageLand)
         {
             this._village_land = villageLand;
-            if (Equals(this._village_land.Prisoners, null))
-                this._village_land.Prisoners = TroopRoster.CreateDummyTroopRoster();
-            if (this._village_land.Stockpile == null)
-                this._village_land.Stockpile = new ItemRoster();
-            if (this._village_land.Village == null)
-                this._village_land.Village = Settlement.CurrentSettlement.Village;
-            if (this._village_land.StorageCapacity < 500)
-                this._village_land.StorageCapacity = 500;
             this.setVillageIcon();
         }
 
+        /// <summary>Picks the screen's background picture from the village's culture.</summary>
         private void setVillageIcon()
         {
             if (_village_land?.Village?.Settlement.Culture.StringId == "sturgia")
@@ -61,6 +57,7 @@ namespace AgricultureEstate
                 SettlementImageID = "gui_bg_village_empire_t";
         }
 
+        /// <summary>Whether produced goods are sold to the village market instead of stockpiled.</summary>
         [DataSourceProperty]
         public bool SellToMarket
         {
@@ -74,6 +71,7 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>Whether the estate automatically buys eligible prisoners.</summary>
         [DataSourceProperty]
         public bool BuySlaves
         {
@@ -135,8 +133,8 @@ namespace AgricultureEstate
         public string LandManagementString => new TextObject("{=agricultureestate_ui_landmanagement}Land Management").ToString();
         [DataSourceProperty]
         public string LedgerString => new TextObject("{=agricultureestate_ui_ledger}Ledger").ToString();
+        /// <summary>Width of the project progress bar fill, matching the 242-unit track in the prefab.</summary>
         [DataSourceProperty]
-        // Matches the 242-unit inner width of ProjectProgressTrack in LandManagement.xml.
         public float CurrentProjectProgressWidth => this._village_land.CurrentProject == EstateProjects.None
             ? 0f
             : 242f * Math.Max(0f, Math.Min(1f,
@@ -230,17 +228,7 @@ namespace AgricultureEstate
             }
         }
         [DataSourceProperty]
-        public string SlaveCapacityString
-        {
-            get
-            {
-                int num = this._village_land.Prisoners.TotalManCount;
-                string str1 = num.ToString();
-                num = 10 * this.OwnedPlots;
-                string str2 = num.ToString();
-                return str1 + "/" + str2;
-            }
-        }
+        public string SlaveCapacityString => $"{_village_land.Prisoners.TotalManCount}/{10 * OwnedPlots}";
         [DataSourceProperty]
         public float RevoltRisk => this._village_land.SlaveRevoltRisk;
         [DataSourceProperty]
@@ -250,18 +238,11 @@ namespace AgricultureEstate
         [DataSourceProperty]
         public string SlaveDeclineString => this.SlaveDecline.ToString("0.0") + "%";
         [DataSourceProperty]
-        public string LandUsageString => string.Format("{0:0.0}", (float)(this._village_land.OwnedPlots == 0 ? 0.0 : (double)Math.Max(0.0f, 100 * this._village_land.Prisoners.TotalManCount / (10f * _village_land.OwnedPlots)))) + "%";
+        public string LandUsageString => string.Format("{0:0.0}", _village_land.OwnedPlots == 0
+            ? 0f
+            : 100f * _village_land.Prisoners.TotalManCount / (10f * _village_land.OwnedPlots)) + "%";
         [DataSourceProperty]
-        public string StockpileCapacityString
-        {
-            get
-            {
-                int num = 0;
-                foreach (ItemRosterElement itemRosterElement in this._village_land.Stockpile)
-                    num += itemRosterElement.Amount;
-                return num.ToString() + "/" + this._village_land.StorageCapacity.ToString();
-            }
-        }
+        public string StockpileCapacityString => $"{EstateOutput.CountStored(_village_land)}/{_village_land.StorageCapacity}";
         [DataSourceProperty]
         public string AvaliblePlotsString => this.AvaliblePlots.ToString();
         [DataSourceProperty]
@@ -307,30 +288,40 @@ namespace AgricultureEstate
         [DataSourceProperty]
         public string OwnedUndevelopedPlotsString => this.OwnedUndevelopedPlots.ToString();
 
+        /// <summary>Closes the screen.</summary>
         public void Close() => EstateScreenController.DeleteVMLayer();
 
+        // Names of every bound property, so RefreshAll cannot miss one added later.
+        private static readonly string[] BoundPropertyNames = typeof(LandManagementVM)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(property => property.IsDefined(typeof(DataSourceProperty), true))
+            .Select(property => property.Name)
+            .ToArray();
+
+        /// <summary>Tells the screen that every bound value may have changed, after an action changed the estate.</summary>
+        private void RefreshAll()
+        {
+            foreach (string name in BoundPropertyNames)
+                OnPropertyChanged(name);
+        }
+
+        /// <summary>Returns whether either Shift key is held, for Shift-click shortcuts.</summary>
+        private static bool IsShiftDown() => Input.IsKeyDown(InputKey.LeftShift) || Input.IsKeyDown(InputKey.RightShift);
+
+        /// <summary>Opens the party screen to move prisoners between the player's party and the estate. Shift-click instead moves as many eligible prisoners as fit straight into the estate.</summary>
         public void ManageSlaves()
         {
-            if (Input.IsKeyDown((InputKey)42) || Input.IsKeyDown((InputKey)54))
+            if (IsShiftDown())
             {
-                int num = this._village_land.OwnedPlots * 10 - this._village_land.Prisoners.TotalManCount;
-                for (CharacterObject? bandit = this.getBandit(MobileParty.MainParty); bandit != null && num > 0; --num)
-                {
-                    MobileParty.MainParty.PrisonRoster.AddToCounts(bandit, -1, false, 0, 0, true, -1);
-                    this._village_land.Prisoners.AddToCounts(bandit, 1, false, 0, 0, true, -1);
-                    bandit = this.getBandit(MobileParty.MainParty);
-                }
-                EstateScreenController.DeleteVMLayer();
-                EstateScreenController.CreateVMLayer(_village_land);
+                EstatePrisonerTransfer.MoveToEstate(_village_land, MobileParty.MainParty.PrisonRoster);
+                RefreshAll();
             }
             else
             {
                 PartyScreenLogic partyScreenLogic = new PartyScreenLogic();
                 try
                 {
-                    TroopRoster dummyTroopRoster = TroopRoster.CreateDummyTroopRoster();
-                    foreach (TroopRosterElement troopRosterElement in _village_land.Prisoners.GetTroopRoster())
-                        dummyTroopRoster.AddToCounts(troopRosterElement.Character, troopRosterElement.Number, false, 0, 0, true, -1);
+                    TroopRoster dummyTroopRoster = CopyRoster(_village_land.Prisoners);
 
                     PartyScreenLogicInitializationData initializationData = new PartyScreenLogicInitializationData()
                     {
@@ -346,7 +337,7 @@ namespace AgricultureEstate
                         LeftPartyPrisonersSizeLimit = _village_land.OwnedPlots * 10,
                         RightPartyMembersSizeLimit = PartyBase.MainParty.PartySizeLimit,
                         RightPartyPrisonersSizeLimit = PartyBase.MainParty.PrisonerSizeLimit,
-                        LeftPartyName = new TextObject("Slaves", null),
+                        LeftPartyName = new TextObject("{=agricultureestate_ui_slaves}Slaves"),
                         RightPartyName = PartyBase.MainParty.Name,
                         TroopTransferableDelegate = new IsTroopTransferableDelegate(TroopTransferableDelegate),
                         PartyPresentationDoneButtonDelegate = new PartyPresentationDoneButtonDelegate(ManageDone),
@@ -355,7 +346,7 @@ namespace AgricultureEstate
                         PartyPresentationCancelButtonDelegate = null,
                         IsDismissMode = true,
                         IsTroopUpgradesDisabled = false,
-                        Header = new TextObject("Manage Slaves", null),
+                        Header = new TextObject("{=agricultureestate_ui_manage_slaves}Manage Slaves"),
                         PartyScreenClosedDelegate = null,
                         TransferHealthiesGetWoundedsFirst = false,
                         ShowProgressBar = false,
@@ -372,35 +363,24 @@ namespace AgricultureEstate
                 }
                 catch (Exception ex)
                 {
-                    string diagnostic = $"[AgricultureEstate] Opening slave management failed. "
+                    EstateLog.Error("Opening slave management failed. "
                         + $"Village: {_village_land.Village?.Name} ({_village_land.Village?.Settlement.StringId}); "
-                        + $"OwnedPlots: {_village_land.OwnedPlots}; Prisoners: {_village_land.Prisoners?.TotalManCount}"
-                        + $"{Environment.NewLine}{ex}";
-                    InformationManager.DisplayMessage(new InformationMessage(diagnostic));
-                    Console.WriteLine(diagnostic);
+                        + $"OwnedPlots: {_village_land.OwnedPlots}; Prisoners: {_village_land.Prisoners?.TotalManCount}", ex);
                 }
             }
         }
 
-        private CharacterObject? getBandit(MobileParty party)
-        {
-            foreach (TroopRosterElement troopRosterElement in party.PrisonRoster.GetTroopRoster())
-            {
-                if ((EstateConfiguration.AllowAllPrisonersAsSlaves || troopRosterElement.Character.Occupation == Occupation.Bandit || Hero.MainHero.GetPerkValue(DefaultPerks.Steward.ForcedLabor)) && !(troopRosterElement.Character).IsHero)
-                    return troopRosterElement.Character;
-            }
-            return null;
-        }
-
+        /// <summary>Party screen rule: only prisoners that may work an estate can be moved to it.</summary>
         private bool TroopTransferableDelegate(
           CharacterObject character,
           PartyScreenLogic.TroopType type,
           PartyScreenLogic.PartyRosterSide side,
           PartyBase LeftOwnerParty)
         {
-            return !character.IsHero && type != PartyScreenLogic.TroopType.Member && type == PartyScreenLogic.TroopType.Prisoner && (EstateConfiguration.AllowAllPrisonersAsSlaves || character.Occupation == Occupation.Bandit || Hero.MainHero.GetPerkValue(DefaultPerks.Steward.ForcedLabor));
+            return type == PartyScreenLogic.TroopType.Prisoner && EstatePrisonerTransfer.CanWorkEstate(character);
         }
 
+        /// <summary>Party screen "Done": refuses if the estate would hold more prisoners than its plots allow, otherwise keeps the new estate roster.</summary>
         private bool ManageDone(
           TroopRoster leftMemberRoster,
           TroopRoster leftPrisonRoster,
@@ -419,13 +399,26 @@ namespace AgricultureEstate
                     new KeyValuePair<string, string?>("SLAVE_CAPACITY", (_village_land.OwnedPlots * 10).ToString())).ToString()));
                 return false;
             }
-            this._village_land.Prisoners = leftPrisonRoster;
+            // Copy: the party screen owns leftPrisonRoster and may keep using it after closing.
+            this._village_land.Prisoners = CopyRoster(leftPrisonRoster);
+            AgricultureEstateBehavior.Register(_village_land);
+            RefreshAll();
             return true;
         }
 
+        /// <summary>Returns a new roster with the same troops, wounded counts included, not tied to any party.</summary>
+        private static TroopRoster CopyRoster(TroopRoster source)
+        {
+            TroopRoster copy = TroopRoster.CreateDummyTroopRoster();
+            foreach (TroopRosterElement element in source.GetTroopRoster())
+                copy.AddToCounts(element.Character, element.Number, false, element.WoundedNumber, 0, true, -1);
+            return copy;
+        }
+
+        /// <summary>Opens the stockpile as a stash. Shift-click instead moves all stockpiled goods into the player's inventory.</summary>
         public void ManageStockpile()
         {
-            if (Input.IsKeyDown((InputKey)42) || Input.IsKeyDown((InputKey)54))
+            if (IsShiftDown())
             {
                 foreach (ItemRosterElement itemRosterElement in this._village_land.Stockpile)
                 {
@@ -436,8 +429,7 @@ namespace AgricultureEstate
                     itemRoster.AddToCounts(itemObject, amount);
                 }
                 this._village_land.Stockpile = new ItemRoster();
-                EstateScreenController.DeleteVMLayer();
-                EstateScreenController.CreateVMLayer(_village_land);
+                RefreshAll();
             }
             else
             {
@@ -445,21 +437,29 @@ namespace AgricultureEstate
             }
         }
 
-        public void Click1() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).BuyPlot(false));
-        public void Click2() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).SellPlot(false));
-        public void Click3() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).BuyPlot(true));
-        public void Click4() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).SellPlot(true));
+        /// <summary>Buys one developed plot.</summary>
+        public void ExecuteBuyPlot() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).BuyPlot(false));
+        /// <summary>Sells one developed plot.</summary>
+        public void ExecuteSellPlot() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).SellPlot(false));
+        /// <summary>Buys one undeveloped plot.</summary>
+        public void ExecuteBuyUndevelopedPlot() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).BuyPlot(true));
+        /// <summary>Sells one undeveloped plot.</summary>
+        public void ExecuteSellUndevelopedPlot() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).SellPlot(true));
 
+        /// <summary>Shows the message for a refused command, or rebuilds the screen after a successful one.</summary>
         private void ExecuteCommand(EstateCommandResult result)
         {
             string? message = result switch
             {
                 EstateCommandResult.NotEnoughGold => "{=agricultureestate_not_enough_gold}Not enough gold",
-                EstateCommandResult.PrisonerCapacityExceeded => "{=agricultureestate_slave_capacity_exceed_when_land_sold}Selling land will cause slaves to exceede capacity. Remove slaves before selling",
+                EstateCommandResult.PrisonerCapacityExceeded => "{=agricultureestate_slave_capacity_exceed_when_land_sold}Selling land will cause slaves to exceed capacity. Remove slaves before selling",
                 EstateCommandResult.LandReservedForClearance => "{=agricultureestate_tried_selling_clearing_land}All owned land is being cleared.\nCancel land clearance project before selling",
                 EstateCommandResult.NotEnoughUndevelopedPlots => "{=agricultureestate_not_enough_undev_plots}Not enough owned undeveloped plots",
                 EstateCommandResult.MaximumPatrolLevel => "{=agricultureestate_max_patrol_upgrade}Can only be upgraded a max of 8 times",
                 EstateCommandResult.QueueFull => "{=agricultureestate_project_queue_limit}Project queue limit {QUEUE_LIMIT}\nIncrease steward skill to increase project queue limit",
+                EstateCommandResult.NoAvailablePlots => "{=agricultureestate_no_available_plots}There are no plots left to buy in this village",
+                EstateCommandResult.NoOwnedPlots => "{=agricultureestate_no_owned_plots}You do not own any plots of this kind to sell",
+                EstateCommandResult.InvalidProject => "{=agricultureestate_invalid_project}Unknown project",
                 _ => null
             };
             if (message != null)
@@ -469,42 +469,49 @@ namespace AgricultureEstate
             }
             if (result == EstateCommandResult.Success)
             {
-                EstateScreenController.DeleteVMLayer();
-                EstateScreenController.CreateVMLayer(_village_land);
+                AgricultureEstateBehavior.Register(_village_land);
+                RefreshAll();
             }
         }
-        public void Click5()
+        /// <summary>Toggles selling to market for this estate; Shift-click sets every estate to the new value.</summary>
+        public void ExecuteToggleSellToMarket()
         {
-            if (Input.IsKeyDown(InputKey.LeftShift))
+            if (IsShiftDown())
             {
                 foreach (var land in AgricultureEstateBehavior.VillageLands)
                     land.Value.SellToMarket = !SellToMarket;
             }
             else
                 SellToMarket = !SellToMarket;
-            EstateScreenController.DeleteVMLayer();
-            EstateScreenController.CreateVMLayer(_village_land);
+            AgricultureEstateBehavior.Register(_village_land);
+            RefreshAll();
         }
 
-        public void Click6() => StartProject(EstateProjects.LandClearance);
-        public void Click7() => StartProject(EstateProjects.IncreasePatrols);
-        public void Click8() => StartProject(EstateProjects.ExpandStorehouse);
+        /// <summary>Starts or queues a Land Clearance project.</summary>
+        public void ExecuteStartLandClearance() => StartProject(EstateProjects.LandClearance);
+        /// <summary>Starts or queues an Increase Patrols project.</summary>
+        public void ExecuteStartIncreasePatrols() => StartProject(EstateProjects.IncreasePatrols);
+        /// <summary>Starts or queues an Expand Storehouse project.</summary>
+        public void ExecuteStartExpandStorehouse() => StartProject(EstateProjects.ExpandStorehouse);
 
+        /// <summary>Starts or queues a project using the player's Steward skill and Contractors perk.</summary>
         private void StartProject(string project) => ExecuteCommand(
             EstateComposition.CreateManagement(_village_land).StartProject(project,
                 Hero.MainHero.GetSkillValue(DefaultSkills.Steward),
                 Hero.MainHero.GetPerkValue(DefaultPerks.Steward.Contractors)));
 
-        public void Click9()
+        /// <summary>Cancels the running project without a refund.</summary>
+        public void ExecuteCancelProject()
         {
             EstateComposition.CreateManagement(_village_land).CancelProject();
             ExecuteCommand(EstateCommandResult.Success);
         }
-        public void Click10()
+        /// <summary>Toggles automatic prisoner buying for this estate; Shift-click sets every estate.</summary>
+        public void ExecuteToggleBuySlaves()
         {
             if (this.BuySlaves)
             {
-                if (Input.IsKeyDown((InputKey)42) || Input.IsKeyDown((InputKey)54))
+                if (IsShiftDown())
                 {
                     foreach (KeyValuePair<Settlement, VillageLand> villageLand in AgricultureEstateBehavior.VillageLands)
                         villageLand.Value.BuySlaves = false;
@@ -512,114 +519,130 @@ namespace AgricultureEstate
                 else
                     this.BuySlaves = false;
             }
-            else if (Input.IsKeyDown((InputKey)42) || Input.IsKeyDown((InputKey)54))
+            else if (IsShiftDown())
             {
                 foreach (KeyValuePair<Settlement, VillageLand> villageLand in AgricultureEstateBehavior.VillageLands)
                     villageLand.Value.BuySlaves = true;
             }
             else
                 this.BuySlaves = true;
-            EstateScreenController.DeleteVMLayer();
-            EstateScreenController.CreateVMLayer(_village_land);
+            AgricultureEstateBehavior.Register(_village_land);
+            RefreshAll();
         }
 
-        public void Click11()
+        /// <summary>Opens the estate ledger listing all estates.</summary>
+        public void ExecuteOpenLedger()
         {
             this.ExecuteEndHint();
             EstateScreenController.CreateVMLayer2();
         }
+        /// <summary>Tooltip: what developed plots are.</summary>
+        public void ExecuteBeginPlotsHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_land_suitable}Land suitable to agriculture and resource extraction").ToString());
 
-        public override void RefreshValues() => base.RefreshValues();
+        /// <summary>Tooltip: what undeveloped plots are.</summary>
+        public void ExecuteBeginUndevelopedPlotsHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_land_needs_clearing}Land that needs to be cleared before it can be put to use").ToString());
 
-        public void ExecuteBeginHint1() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_land_suitable}Land suitable to agriculture and resource extraction").ToString());
-
-        public void ExecuteBeginHint2() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_land_needs_clearing}Land that needs to be cleared before it can be put to use").ToString());
-
-        public void ExecuteBeginHint3() => MBInformationManager.ShowHint(
+        /// <summary>Tooltip: developed plot buy price.</summary>
+        public void ExecuteBeginBuyPlotHint() => MBInformationManager.ShowHint(
             Localization.SetTextVariables("{=agricultureestate_hint_buy_land}Buy for {PLOT_BUY_PRICE}{GOLD_ICON} gold",
                 new KeyValuePair<string, string?>("PLOT_BUY_PRICE", PlotBuyPrice.ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString());
 
-        public void ExecuteBeginHint4() => MBInformationManager.ShowHint(
+        /// <summary>Tooltip: developed plot sell price.</summary>
+        public void ExecuteBeginSellPlotHint() => MBInformationManager.ShowHint(
             Localization.SetTextVariables("{=agricultureestate_hint_sell_land}Sell for {PLOT_SELL_PRICE}{GOLD_ICON} gold",
                 new KeyValuePair<string, string?>("PLOT_SELL_PRICE", PlotSellPrice.ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString());
 
-        public void ExecuteBeginHint5() => MBInformationManager.ShowHint(
+        /// <summary>Tooltip: undeveloped plot buy price.</summary>
+        public void ExecuteBeginBuyUndevelopedPlotHint() => MBInformationManager.ShowHint(
             Localization.SetTextVariables("{=agricultureestate_hint_buy_undev_land}Buy for {PLOT_UNDEV_BUY_PRICE}{GOLD_ICON} gold",
                 new KeyValuePair<string, string?>("PLOT_UNDEV_BUY_PRICE", UndevelopedPlotBuyPrice.ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString());
 
-        public void ExecuteBeginHint6() => MBInformationManager.ShowHint(
+        /// <summary>Tooltip: undeveloped plot sell price.</summary>
+        public void ExecuteBeginSellUndevelopedPlotHint() => MBInformationManager.ShowHint(
             Localization.SetTextVariables("{=agricultureestate_hint_sell_undev_land}Sell for {PLOT_UNDEV_SELL_PRICE}{GOLD_ICON} gold",
                 new KeyValuePair<string, string?>("PLOT_UNDEV_SELL_PRICE", UndevelopedPlotSellPrice.ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString());
 
-        public void ExecuteBeginHint7() => MBInformationManager.ShowHint(new TextObject(
-            EstateConfiguration.AllowAllPrisonersAsSlaves || Hero.MainHero.GetPerkValue(DefaultPerks.Steward.ForcedLabor)
+        /// <summary>Tooltip: which prisoners can work, capacity, and the Shift-click deposit.</summary>
+        public void ExecuteBeginSlavesHint() => MBInformationManager.ShowHint(new TextObject(
+            EstatePrisonerTransfer.AllowsNonBandits()
                 ? "{=agricultureestate_hint_all_prisoners_as_slaves}All non-hero prisoners can be used as labor.\nCapacity for slaves determined by number of owned plots\nShift click to quick deposit"
                 : "{=agricultureestate_hint_prisoner_as_slaves}Bandits prisoners can be used as labor.\nCapacity for slaves determined by number of owned plots\nShift click to quick deposit").ToString());
 
-        public void ExecuteBeginHint8() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_slave_decline}Slave decline is daily chance for each slaves to escape.\nRevolt risk is daily chance for slaves to violently rebel in mass.\nRevolt risk is increase if slaves outnumber the village militia\nBuilding upgrades can improve these number.\nLand not used by slave labor will generate a small amount of land rent every day").ToString());
+        /// <summary>Tooltip: what escape and revolt risk mean, and land rent.</summary>
+        public void ExecuteBeginRiskHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_slave_decline}Slave decline is daily chance for each slaves to escape.\nRevolt risk is daily chance for slaves to violently rebel in mass.\nRevolt risk is increase if slaves outnumber the village militia\nBuilding upgrades can improve these number.\nLand not used by slave labor will generate a small amount of land rent every day").ToString());
 
-        public void ExecuteBeginHint9()
+        /// <summary>Tooltip: estimated daily output per good and estimated daily rent.</summary>
+        public void ExecuteBeginOutputHint()
         {
             string str = new TextObject("{=agricultureestate_estimated_daily_output}Estimated Daily Output").ToString();
             if (_village_land.Village is not null)
             {
-                foreach ((ItemObject, float) production in (IEnumerable<(ItemObject, float)>)_village_land.Village.VillageType.Productions)
+                // Same rules as EstateSimulation.ProductionTick and the daily rent payout.
+                if (EstateOutput.IsProducing(_village_land))
                 {
-                    if (production.Item2 > 0.0 && this._village_land.Prisoners.TotalManCount > 0)
+                    int prisoners = _village_land.Prisoners.TotalManCount;
+                    float multiplier = EstateOutput.CalculateMultiplier(_village_land.Village);
+                    foreach ((ItemObject, float) production in _village_land.Village.VillageType.Productions)
                     {
-                        float num = 1f;
-                        if ((this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("grain") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("olives") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("fish") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("date_fruit")) && Hero.MainHero.GetPerkValue(DefaultPerks.Trade.GranaryAccountant))
-                            num = 1.2f;
-                        else if ((this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("clay") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("iron") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("cotton") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("silver")) && Hero.MainHero.GetPerkValue(DefaultPerks.Trade.TradeyardForeman))
-                            num = 1.2f;
-                        else if (this._village_land.Village.VillageType.PrimaryProduction.Type == ItemObject.ItemTypeEnum.Horse && Hero.MainHero.GetPerkValue(DefaultPerks.Riding.Breeder))
-                            num = 1.1f;
+                        if (production.Item2 <= 0f)
+                            continue;
+                        float daily = EstateProduction.CalculateDailyOutput(prisoners, production.Item2, multiplier, EstateConfiguration.SlaveProductionScale);
                         str += new TextObject("{=agricultureestate_estimated_daily_output_entry}{NEWLINE}{MULTIPLIER} X {ITEM}",
                             new Dictionary<string, object>()
                             {
-                                { "MULTIPLIER", string.Format("{0:0.00}", (float)((double)num * 24.0 * EstateConfiguration.SlaveProductionScale * _village_land.Prisoners.TotalManCount * production.Item2 / 1000.0)) },
+                                { "MULTIPLIER", string.Format("{0:0.00}", daily) },
                                 { "ITEM",  production.Item1.Name }
                             }).ToString();
                     }
                 }
-                float num1 = (float)(_village_land.Village.TradeTaxAccumulated * (this._village_land.OwnedPlots == 0 ? 0.0 : (double)Math.Max(0.0f, (float)((10.0 * _village_land.OwnedPlots - _village_land.Prisoners.TotalManCount) / (10.0 * _village_land.OwnedPlots)))) / 100.0) * _village_land.OwnedPlots * EstateConfiguration.LandRentScale;
+                float rent = EstateIncome.CalculateRent(_village_land);
                 MBInformationManager.ShowHint(str + "\n" + new TextObject(
                     "{=agricultureestate_estimated_daily_output_rent}{MULTIPLIER}{GOLD_ICON} X Land Rent",
                     new Dictionary<string, object>() {
-                        { "MULTIPLIER", string.Format("{0:0.00}", num1) }
+                        { "MULTIPLIER", string.Format("{0:0.00}", rent) }
                     }));
             }
         }
 
-        public void ExecuteBeginHint10() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_production}Goods produced will be added to the stockpile and can be withdrawn at a later time.\n  If storage capacity is exceeded, then production will stop.\nShift click to quick withdrawl all").ToString());
+        /// <summary>Tooltip: how the stockpile works and the Shift-click withdraw.</summary>
+        public void ExecuteBeginStockpileHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_production}Goods produced will be added to the stockpile and can be withdrawn at a later time.\n  If storage capacity is exceeded, then production will stop.\nShift click to quick withdraw all").ToString());
 
-        public void ExecuteBeginHint11() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_sell_goods_to_village}Goods produce can be set to be automatically sold to the village market.\nBe aware the the village market tend to pay less for goods than town markets\nClick to turn {STATUS}").SetTextVariable("STATUS", (this.SellToMarket ? new TextObject("{=agricultureestate_off}Off").ToString() : new TextObject("{=agricultureestate_on}On").ToString())).ToString());
+        /// <summary>Tooltip: selling to the village market.</summary>
+        public void ExecuteBeginSellToMarketHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_sell_goods_to_village}Goods produce can be set to be automatically sold to the village market.\nBe aware that the village market tends to pay less for goods than town markets\nClick to turn {STATUS}").SetTextVariable("STATUS", (this.SellToMarket ? new TextObject("{=agricultureestate_off}Off").ToString() : new TextObject("{=agricultureestate_on}On").ToString())).ToString());
 
-        public void ExecuteBeginHint12() => MBInformationManager.ShowHint(
-            Localization.SetTextVariables("{=agricultureestate_hint_land_clearing}Land Clearance will convert 1 owned undeveloped plot into a normal plot\nCost: {LAND_CLEARING_COST}{GOLD_ICON}\nEach additional plot of land cleared provides a small increase to village growth rate\nTime: {PROJECT_DURATION_HOURS} hours",
+        /// <summary>Tooltip: Land Clearance cost and duration, plus its growth bonus when Estate village growth is on.</summary>
+        public void ExecuteBeginLandClearanceHint() => MBInformationManager.ShowHint(
+            Localization.SetTextVariables("{=agricultureestate_hint_land_clearing}Land Clearance will convert 1 owned undeveloped plot into a normal plot\nCost: {LAND_CLEARING_COST}{GOLD_ICON}\nTime: {PROJECT_DURATION_HOURS} hours",
                 new KeyValuePair<string, string?>("LAND_CLEARING_COST", (EstateEconomy.CalculateProjectCost(ProjectCost, Hero.MainHero.GetPerkValue(DefaultPerks.Steward.Contractors))).ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null),
-                new KeyValuePair<string, string?>("PROJECT_DURATION_HOURS", EstateConfiguration.ProjectDurationHours.ToString())).ToString());
+                new KeyValuePair<string, string?>("PROJECT_DURATION_HOURS", EstateConfiguration.ProjectDurationHours.ToString())).ToString()
+            + (EstateConfiguration.EnableVillageGrowth
+                ? "\n" + new TextObject("{=agricultureestate_hint_land_clearing_growth}Each cleared plot adds 0.1 hearths per day to the village's growth").ToString()
+                : ""));
 
-        public void ExecuteBeginHint13() => MBInformationManager.ShowHint(
+        /// <summary>Tooltip: Increase Patrols effect, cost and duration.</summary>
+        public void ExecuteBeginPatrolsHint() => MBInformationManager.ShowHint(
             Localization.SetTextVariables("{=agricultureestate_hint_patrol_upgrade}Increasing patrol decreases escape chance by 0.5% and revolt risk by 0.1% per level.  This Upgrade can be done a max of 8 times\nCost: {PATROL_UPGRADE_COST}{GOLD_ICON}\nTime: {PROJECT_DURATION_HOURS} hours",
                 new KeyValuePair<string, string?>("PATROL_UPGRADE_COST", (EstateEconomy.CalculateProjectCost(ProjectCost, Hero.MainHero.GetPerkValue(DefaultPerks.Steward.Contractors))).ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null),
                 new KeyValuePair<string, string?>("PROJECT_DURATION_HOURS", EstateConfiguration.ProjectDurationHours.ToString())).ToString());
 
-        public void ExecuteBeginHint14() => MBInformationManager.ShowHint(
+        /// <summary>Tooltip: Expand Storehouse effect, cost and duration.</summary>
+        public void ExecuteBeginStorehouseHint() => MBInformationManager.ShowHint(
             Localization.SetTextVariables("{=agricultureestate_hint_storehouse_upgrade}Expanding Storehouse increases storage capacity by 500\nCost: {STOREHOUSE_UPGRADE_COST}{GOLD_ICON}\nTime: {PROJECT_DURATION_HOURS} hours",
                 new KeyValuePair<string, string?>("STOREHOUSE_UPGRADE_COST", (EstateEconomy.CalculateProjectCost(ProjectCost, Hero.MainHero.GetPerkValue(DefaultPerks.Steward.Contractors))).ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null),
                 new KeyValuePair<string, string?>("PROJECT_DURATION_HOURS", EstateConfiguration.ProjectDurationHours.ToString())).ToString());
 
-        public void ExecuteBeginHint15() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_abort_upgrade}All progress will be lost and gold cost will not be refunded").ToString());
+        /// <summary>Tooltip: cancelling a project loses its progress and cost.</summary>
+        public void ExecuteBeginCancelProjectHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_abort_upgrade}All progress will be lost and gold cost will not be refunded").ToString());
 
-        public void ExecuteBeginHint16()
+        /// <summary>Tooltip: the project queue in order.</summary>
+        public void ExecuteBeginProjectQueueHint()
         {
             string str = "";
             if (this._village_land.ProjectQueue == null || TaleWorlds.Core.Extensions.IsEmpty<string>(_village_land.ProjectQueue))
@@ -637,15 +660,18 @@ namespace AgricultureEstate
             MBInformationManager.ShowHint(str);
         }
 
-        public void ExecuteBeginHint17() => MBInformationManager.ShowHint(new TextObject(
-            EstateConfiguration.AllowAllPrisonersAsSlaves
+        /// <summary>Tooltip: automatic prisoner buying and its Shift-click.</summary>
+        public void ExecuteBeginBuySlavesHint() => MBInformationManager.ShowHint(new TextObject(
+            EstatePrisonerTransfer.AllowsNonBandits()
                 ? "{=agricultureestate_hint_auto_buy_all_prisoners}Automatically buy non-hero prisoners from any party that visits this village\nClick to turn {STATUS}"
                 : "{=agricultureestate_hint_auto_buy_prisoners}Automatically buy bandits prisoners from any party that visits this village\nClick to turn {STATUS}")
           .SetTextVariable("STATUS", (this.BuySlaves ? new TextObject("{=agricultureestate_off}Off").ToString() : new TextObject("{=agricultureestate_on}On").ToString())).ToString()
           + new TextObject("{=agricultureestate_shift_click_hint}{NEWLINE}Shift click will set all estates").ToString());
 
-        public void ExecuteBeginHint18() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_show_ledger}Open bussiness ledger that show stats of all owned estates").ToString());
+        /// <summary>Tooltip: the estate ledger button.</summary>
+        public void ExecuteBeginLedgerHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_show_ledger}Open business ledger that shows stats of all owned estates").ToString());
 
+        /// <summary>Hides the current tooltip.</summary>
         public void ExecuteEndHint() => MBInformationManager.HideInformations(); //InformationManager.HideInformations();
     }
 }

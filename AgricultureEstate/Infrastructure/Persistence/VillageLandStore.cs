@@ -5,12 +5,19 @@ using AgricultureEstate.Domain;
 
 namespace AgricultureEstate.Infrastructure
 {
+    /// <summary>
+    /// Copies the fields the estate rules need between a saved <see cref="VillageLand"/> and an
+    /// <see cref="EstateState"/> snapshot.
+    /// </summary>
     internal sealed class VillageLandStore : IEstateStore
     {
         private readonly VillageLand _land;
 
+        /// <summary>Creates a store for one estate.</summary>
+        /// <exception cref="ArgumentNullException"><paramref name="land"/> is null.</exception>
         public VillageLandStore(VillageLand land) => _land = land ?? throw new ArgumentNullException(nameof(land));
 
+        /// <inheritdoc />
         public EstateState Load() => new EstateState
         {
             AvailablePlots = _land.AvaliblePlots,
@@ -25,6 +32,8 @@ namespace AgricultureEstate.Infrastructure
             ProjectProgress = _land.ProjectProgress
         };
 
+        /// <inheritdoc />
+        /// <remarks>Prisoners are not written back; the rules only read their count.</remarks>
         public void Save(EstateState estate)
         {
             _land.AvaliblePlots = estate.AvailablePlots;

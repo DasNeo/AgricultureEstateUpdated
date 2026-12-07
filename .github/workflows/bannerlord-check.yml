@@ -100,7 +100,6 @@ jobs:
         run: |
           "exists=$((Test-Path BannerlordVersion.props).ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        if: steps.pinned.outputs.exists == 'true'
         with:
           dotnet-version: '10.0.x'
       - name: Read pinned target
@@ -108,13 +107,26 @@ jobs:
         if: steps.pinned.outputs.exists == 'true'
         shell: pwsh
         run: ./_automation/scripts/Read-ReleaseTarget.ps1
+      # PRs without a pinned version (ordinary code PRs) build and test against the newest
+      # published reference assemblies, beta included. They never package or publish a preview.
+      - name: Use latest published target
+        id: latest
+        if: steps.pinned.outputs.exists != 'true'
+        shell: pwsh
+        run: |
+          $versions = (Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/bannerlord.referenceassemblies/index.json').versions
+          $package = @($versions | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+(-beta)?$' } |
+            Sort-Object { [version]($_ -replace '-beta$', '') }, { -not $_.EndsWith('-beta') } -Descending) |
+            Select-Object -First 1
+          if (-not $package) { throw 'No Bannerlord reference assemblies are published on NuGet.' }
+          "package=$package" >> $env:GITHUB_OUTPUT
+          Write-Host "No BannerlordVersion.props; using the latest Bannerlord reference assemblies $package"
       - name: Build and test
-        if: steps.pinned.outputs.exists == 'true'
         shell: pwsh
         env:
-          BANNERLORD_VERSION: ${{ steps.target.outputs.package }}
+          BANNERLORD_VERSION: ${{ steps.target.outputs.package || steps.latest.outputs.package }}
           PR_NUMBER: ${{ needs.resolve.outputs.number }}
-          PREVIEW: ${{ needs.resolve.outputs.preview }}
+          PREVIEW: ${{ steps.pinned.outputs.exists == 'true' && needs.resolve.outputs.preview == 'true' }}
         run: |
           if ($env:PREVIEW -eq 'true') {
             ./_automation/scripts/Build-Release.ps1 -BuildRoot $env:GITHUB_WORKSPACE -BannerlordVersion $env:BANNERLORD_VERSION -Package -PullRequestNumber $env:PR_NUMBER
@@ -131,7 +143,7 @@ jobs:
             artifacts/AgricultureEstate-pr-*-preview.zip.sha256
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always() && steps.pinned.outputs.exists == 'true'
+        if: always()
         with:
           name: pr-validation
           path: artifacts/

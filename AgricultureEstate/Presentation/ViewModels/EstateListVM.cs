@@ -9,12 +9,16 @@ using TaleWorlds.Localization;
 
 namespace AgricultureEstate
 {
+    /// <summary>View model for the estate ledger (EstateList.xml): one row per estate where the player owns land, sortable by column.</summary>
     public class EstateListVM : ViewModel
     {
+        /// <summary>The column to sort by, as its untranslated heading (e.g. "Village Name").</summary>
         public static string SortType = "Village Name";
 
+        /// <summary>One row per estate where the player owns any plot.</summary>
         public MBBindingList<EstateEntryVM> Estates { get; set; }
 
+        /// <summary>The single heading row.</summary>
         public MBBindingList<EstateEntryVM> Title { get; set; }
 
         private string _currentSort = "";
@@ -25,6 +29,7 @@ namespace AgricultureEstate
         [DataSourceProperty]
         public string SortString => new TextObject("{=agricultureestate_ui_sort}Sort").ToString();
 
+        /// <summary>Builds the rows from all estates where the player owns land.</summary>
         public EstateListVM()
         {
             this.Title = new MBBindingList<EstateEntryVM>();
@@ -38,6 +43,7 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>Rebuilds the rows sorted by SortType; choosing the same column again reverses the order.</summary>
         public void sort()
         {
             Estates.Clear();
@@ -56,6 +62,7 @@ namespace AgricultureEstate
                 Estates.Add(estateEntryVm);
         }
 
+        /// <summary>Compares two rows by the current SortType. Numbers sort largest first.</summary>
         private static int Compare(EstateEntryVM x, EstateEntryVM y)
         {
             if (x == null || x._village_land == null)
@@ -65,21 +72,21 @@ namespace AgricultureEstate
             switch (SortType)
             {
                 case "Current Project":
-                    return string.Compare(x._village_land.CurrentProject, y._village_land.CurrentProject);
+                    return string.Compare(x._village_land.CurrentProjectL18N.ToString(), y._village_land.CurrentProjectL18N.ToString());
                 case "Current Project Progress":
                     return IntCompare(x._village_land.ProjectProgress, y._village_land.ProjectProgress);
                 case "Last Day Income":
                     return IntCompare(x._village_land.LastDayIncome, y._village_land.LastDayIncome);
                 case "Owned Plots":
-                    return IntCompare(x._village_land.OwnedUndevelopedPlots, y._village_land.OwnedUndevelopedPlots);
-                case "Owned Undeveloped Plots":
                     return IntCompare(x._village_land.OwnedPlots, y._village_land.OwnedPlots);
+                case "Owned Undeveloped Plots":
+                    return IntCompare(x._village_land.OwnedUndevelopedPlots, y._village_land.OwnedUndevelopedPlots);
                 case "Primary Production":
                     return string.Compare((x._village_land?.Village?.VillageType.PrimaryProduction.Name ?? new TextObject("")).ToString(), (y._village_land?.Village?.VillageType.PrimaryProduction.Name ?? new TextObject("")).ToString());
                 case "Slaves":
                     return IntCompare(x._village_land.Prisoners.TotalManCount, y._village_land.Prisoners.TotalManCount);
                 case "Stockpile":
-                    return IntCompare(getCount(x._village_land.Stockpile), getCount(y._village_land.Stockpile));
+                    return IntCompare(EstateOutput.CountStored(x._village_land), EstateOutput.CountStored(y._village_land));
                 case "Village Name":
                     return string.Compare(x._village_land?.Village?.Name.ToString(), y._village_land?.Village?.Name.ToString());
                 default:
@@ -87,14 +94,7 @@ namespace AgricultureEstate
             }
         }
 
-        private static int getCount(ItemRoster items)
-        {
-            int count = 0;
-            foreach (ItemRosterElement itemRosterElement in items)
-                count += itemRosterElement.Amount;
-            return count;
-        }
-
+        /// <summary>Compares two numbers so that the larger one comes first.</summary>
         private static int IntCompare(int x, int y)
         {
             if (y > x)
@@ -102,8 +102,10 @@ namespace AgricultureEstate
             return x > y ? -1 : 0;
         }
 
+        /// <summary>Closes the ledger.</summary>
         public void Close() => EstateScreenController.DeleteVMLayer2();
 
+        /// <summary>Asks the player which column to sort by, then sorts.</summary>
         public void Sort()
         {
             List<InquiryElement> inquiryElementList = new List<InquiryElement>

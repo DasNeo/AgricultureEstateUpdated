@@ -4,6 +4,11 @@ using MCM.Abstractions.Base.Global;
 
 namespace AgricultureEstate
 {
+    /// <summary>
+    /// The mod's MCM settings ("Agriculture Estate" in Mod Options), stored as JSON by MCM.
+    /// Each property's attribute holds its in-game label and hint. Read them through
+    /// <see cref="EstateConfiguration"/>, which supplies defaults when MCM is not loaded.
+    /// </summary>
     public class Settings : AttributeGlobalSettings<Settings>
     {
 
@@ -25,7 +30,7 @@ namespace AgricultureEstate
         public float SlaveProductionScale { get; set; } = 1f;
         [SettingPropertyFloatingInteger("{=agricultureestate_mcm_slave_decline}Slave decline rate modifier", 0, 2, RequireRestart = false, Order = 8, HintText = "{=agricultureestate_mcm_slave_decline_hint}Setting the modifier to 0 disables slave decline.")]
         public float SlaveDeclineModifier { get; set; } = 1f;
-        [SettingPropertyBool("{=agricultureestate_war_plots_destroy}Whether or not your bought plots should be destroyed when entering war with the owning faction)", RequireRestart = false, Order = 9)]
+        [SettingPropertyBool("{=agricultureestate_war_plots_destroy}Whether or not your bought plots should be destroyed when entering war with the owning faction", RequireRestart = false, Order = 9)]
         public bool DestroyPlotsOnWar { get; set; } = true;
 
         [SettingPropertyBool("{=agricultureestate_mcm_all_prisoners}Allow all prisoners as slaves", RequireRestart = false, Order = 10, HintText = "{=agricultureestate_mcm_all_prisoners_hint}Allow non-bandit prisoners as slave labor without the Forced Labor perk. Applies to transfers and automatic purchases. Heroes remain excluded.")]
@@ -35,6 +40,9 @@ namespace AgricultureEstate
         public int InitialAvailablePlots { get; set; } = 10;
         [SettingPropertyInteger("{=agricultureestate_mcm_available_undeveloped_plots}Available undeveloped plots per village", 0, 1000, RequireRestart = false, Order = 12, HintText = "{=agricultureestate_mcm_available_undeveloped_plots_hint}Number of undeveloped plots per village. Changes also adjust plots available in existing estates without removing owned land.")]
         public int InitialAvailableUndevelopedPlots { get; set; } = 20;
+
+        [SettingPropertyBool("{=agricultureestate_mcm_village_growth}Estate village growth", RequireRestart = false, Order = 13, HintText = "{=agricultureestate_mcm_village_growth_hint}Affects all villages. Villages grow more slowly above 600 hearths, each plot cleared by Land Clearance adds 0.1 hearths per day, and villages above 1000 hearths reach higher hearth levels with more production and food.")]
+        public bool EnableVillageGrowth { get; set; } = true;
 
         public override string Id => "AgricultureEstate";
 
