@@ -67,6 +67,6 @@ namespace AgricultureEstate.Domain
         public static float CalculateDailyOutput(int prisonerCount, float productionRate, float multiplier, float productionScale) =>
             prisonerCount <= 0 || productionRate <= 0f
                 ? 0f
-                : (float)(HoursPerDay * (double)CalculateHourlyChance(productionRate, multiplier) * productionScale * prisonerCount / 10000.0);
+                : HoursPerDay * CalculateHourlyChance(productionRate, multiplier) * productionScale * prisonerCount / 10000f;
     }
 }

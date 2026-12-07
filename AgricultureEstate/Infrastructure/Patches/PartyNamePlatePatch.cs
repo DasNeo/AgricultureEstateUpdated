@@ -51,13 +51,13 @@ namespace AgricultureEstate
         private static bool HasTwo(
           MBBindingList<SettlementNameplateEventItemVM> eventsList)
         {
-            int num = 0;
-            foreach (SettlementNameplateEventItemVM events in (Collection<SettlementNameplateEventItemVM>)eventsList)
+            int productionIcons = 0;
+            foreach (SettlementNameplateEventItemVM events in eventsList)
             {
                 if (events.EventType == SettlementNameplateEventItemVM.SettlementEventType.Production)
-                    ++num;
+                    ++productionIcons;
             }
-            return num >= 2;
+            return productionIcons >= 2;
         }
     }
 }

@@ -28,7 +28,6 @@ namespace AgricultureEstate
         private readonly Func<Dictionary<Settlement, VillageLand>> _getEstates;
         private readonly Random rng;
         private Dictionary<Settlement, VillageLand> VillageLands => _getEstates();
-        private int LastDayTotalSales;
 
         /// <summary>Creates the simulation.</summary>
         /// <param name="getEstates">Returns the current estates; read on every tick because loading a save replaces the dictionary.</param>
@@ -43,14 +42,12 @@ namespace AgricultureEstate
         /// Runs the daily steps in order: prisoner escapes, income collection, slave revolts,
         /// and seizure of land in villages at war with the player.
         /// </summary>
-        /// <returns>Production sales collected from all estates today.</returns>
-        public int DailyTick()
+        public void DailyTick()
         {
             SlaveDeclineTick();
             CollectGoldTick();
             StartSlaveRebellionTick();
             RemoveInHostileTick();
-            return LastDayTotalSales;
         }
 
         /// <summary>Runs the hourly steps: prisoner production, then project progress.</summary>
@@ -80,7 +77,7 @@ namespace AgricultureEstate
                     continue;
 
                 InformationManager.DisplayMessage(new InformationMessage(
-                    Localization.SetTextVariables("{=agricultureestate_land_lost_due_to_war}Your lands in the village of {SETTLEMENT_NAME} has been siezed due to war with {WAR_TARGET}",
+                    Localization.SetTextVariables("{=agricultureestate_land_lost_due_to_war}Your lands in the village of {SETTLEMENT_NAME} have been seized due to war with {WAR_TARGET}",
                     new KeyValuePair<string, string?>("SETTLEMENT_NAME", village.Name.ToString()),
                     new KeyValuePair<string, string?>("WAR_TARGET", ownerFaction.Name.ToString())).ToString()));
 
@@ -97,33 +94,45 @@ namespace AgricultureEstate
         }
 
         /// <summary>
+        /// Returns the bandit clan of the hideout's region (the clan sharing its culture, as the game
+        /// does for hideout spawns), else the looters, else any bandit clan.
+        /// </summary>
+        private static Clan? FindRevoltBanditClan(Hideout hideout) =>
+            Clan.BanditFactions.FirstOrDefault(clan => clan.Culture == hideout.Settlement.Culture)
+            ?? Clan.BanditFactions.FirstOrDefault(clan => clan.StringId == "looters")
+            ?? Clan.BanditFactions.FirstOrDefault();
+
+        /// <summary>
         /// For estates with 20+ prisoners, rolls the revolt risk; on a hit, up to 20 prisoners become
-        /// a bandit party that raids the village, and the player is told.
+        /// a bandit party of the region's bandit clan that raids the village, and the player is told.
         /// </summary>
         private void StartSlaveRebellionTick()
         {
-            foreach (KeyValuePair<Settlement, VillageLand> villageLand1 in VillageLands)
+            foreach (KeyValuePair<Settlement, VillageLand> pair in VillageLands)
             {
-                Village village = villageLand1.Key.Village;
-                VillageLand villageLand2 = villageLand1.Value;
-                if (villageLand2.Prisoners.TotalManCount >= 20 && EstateEconomy.IsChanceHit(rng.Next(1000), villageLand2.SlaveRevoltRisk))
+                Village village = pair.Key.Village;
+                VillageLand land = pair.Value;
+                if (land.Prisoners.TotalManCount >= 20 && EstateEconomy.IsChanceHit(rng.Next(1000), land.SlaveRevoltRisk))
                 {
                     Hideout? hideout = SettlementHelper.FindNearestHideoutToSettlement(village.Settlement, MobileParty.NavigationType.Default);
-                    Clan? banditClan = Clan.BanditFactions.FirstOrDefault();
+                    Clan? banditClan = hideout == null ? null : FindRevoltBanditClan(hideout);
                     if (hideout == null || banditClan == null)
                         continue;
-                    MobileParty banditParty = BanditPartyComponent.CreateBanditParty(village.Name.ToString() + " slave revolt", banditClan,
+                    MobileParty banditParty = BanditPartyComponent.CreateBanditParty(
+                        $"agricultureestate_slave_revolt_{village.Settlement.StringId}_{rng.Next()}", banditClan,
                         hideout, false, null, village.Settlement.Position);
+                    banditParty.Party.SetCustomName(new TextObject("{=agricultureestate_slave_revolt_party_name}{VILLAGE_NAME} Slave Revolt")
+                        .SetTextVariable("VILLAGE_NAME", village.Name));
                     banditParty.InitializeMobilePartyAroundPosition(new TroopRoster(banditParty.Party), new TroopRoster(banditParty.Party), village.Settlement.Position, 1f, 0.0f);
                     banditParty.IsVisible = true;
-                    while (banditParty.MemberRoster.TotalManCount < 20 && villageLand2.Prisoners.TotalManCount > 0)
+                    while (banditParty.MemberRoster.TotalManCount < 20 && land.Prisoners.TotalManCount > 0)
                     {
-                        CharacterObject character = TaleWorlds.Core.Extensions.GetRandomElement<TroopRosterElement>(villageLand2.Prisoners.GetTroopRoster()).Character;
-                        villageLand2.Prisoners.AddToCounts(character, -1, false, 0, 0, true, -1);
+                        CharacterObject character = TaleWorlds.Core.Extensions.GetRandomElement<TroopRosterElement>(land.Prisoners.GetTroopRoster()).Character;
+                        land.Prisoners.AddToCounts(character, -1, false, 0, 0, true, -1);
                         banditParty.MemberRoster.AddToCounts(character, 1, false, 0, 0, true, -1);
                     }
                     InformationManager.ShowInquiry(new InquiryData(new TextObject("{=agricultureestate_slave_revolt_title}Slave Revolt").ToString(),
-                        Localization.SetTextVariables("{=agricultureestate_slave_revolt_description}The slave at your estate in the village of {SETTLEMENT_NAME} have revolted.",
+                        Localization.SetTextVariables("{=agricultureestate_slave_revolt_description}The slaves at your estate in the village of {SETTLEMENT_NAME} have revolted.",
                         new KeyValuePair<string, string?>("SETTLEMENT_NAME", village.Name.ToString())).ToString(),
                         true, false, new TextObject("{=agricultureestate_slave_revolt_button_text}Not Good").ToString(), "", null, null), false);
                     
@@ -151,16 +160,13 @@ namespace AgricultureEstate
         /// </summary>
         private void CollectGoldTick()
         {
-            LastDayTotalSales = 0;
-            foreach (KeyValuePair<Settlement, VillageLand> villageLand1 in VillageLands)
+            foreach (KeyValuePair<Settlement, VillageLand> pair in VillageLands)
             {
-                Village village = villageLand1.Key.Village;
-                VillageLand villageLand2 = villageLand1.Value;
-                float num1 = EstateIncome.CalculateRent(villageLand2);
-                villageLand2.LastDayIncome = villageLand2.Gold + (int)num1;
-                villageLand2.LastDaySales = villageLand2.Gold;
-                LastDayTotalSales += villageLand2.Gold;
-                villageLand2.Gold = 0;
+                VillageLand land = pair.Value;
+                float rent = EstateIncome.CalculateRent(land);
+                land.LastDayIncome = land.Gold + (int)rent;
+                land.LastDaySales = land.Gold;
+                land.Gold = 0;
             }
         }
 
@@ -213,7 +219,7 @@ namespace AgricultureEstate
                     if (EstateProduction.IsProducing(land.Prisoners.TotalManCount, raidedOrLooted, EstateOutput.CountStored(land), land.StorageCapacity, land.SellToMarket))
                     {
                         float multiplier = EstateOutput.CalculateMultiplier(village);
-                        foreach ((ItemObject, float) production in (IEnumerable<(ItemObject, float)>)village.VillageType.Productions)
+                        foreach ((ItemObject, float) production in village.VillageType.Productions)
                         {
                             productionItem = production.Item1;
                             Produce(land.Prisoners.TotalManCount, production.Item1, EstateProduction.CalculateHourlyChance(production.Item2, multiplier), land);
@@ -222,13 +228,11 @@ namespace AgricultureEstate
                 }
                 catch (Exception ex)
                 {
-                    string diagnostic = $"[AgricultureEstate] Hourly production failed. "
+                    EstateLog.Error("Hourly production failed. "
                         + $"Village: {village?.Name} ({villageLand.Key.StringId}); "
                         + $"VillageType: {village?.VillageType}; Item: {productionItem?.StringId ?? "none"}; "
                         + $"Prisoners: {land.Prisoners?.TotalManCount}; SellToMarket: {land.SellToMarket}; "
-                        + $"SlaveProductionScale: {EstateConfiguration.SlaveProductionScale}{Environment.NewLine}{ex}";
-                    InformationManager.DisplayMessage(new InformationMessage(diagnostic));
-                    Console.WriteLine(diagnostic);
+                        + $"SlaveProductionScale: {EstateConfiguration.SlaveProductionScale}", ex);
                 }
             }
         }
@@ -249,7 +253,7 @@ namespace AgricultureEstate
                 return;
             for (int index = 0; index < slaves; ++index)
             {
-                if ((double)productionChance > rng.Next((int)(10000.0 / EstateConfiguration.SlaveProductionScale)))
+                if (productionChance > rng.Next((int)(10000.0 / EstateConfiguration.SlaveProductionScale)))
                 {
                     int price = land.Village?.MarketData.GetPrice(item, MobileParty.MainParty, true, PartyBase.MainParty) ?? 0;
                     if (land.SellToMarket)
