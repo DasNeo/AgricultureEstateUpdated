@@ -195,8 +195,9 @@ namespace AgricultureEstate
         }
 
         /// <summary>
-        /// Has prisoners produce each of the village's goods for one hour, with the Granary Accountant,
-        /// Tradeyard Foreman and Breeder perk bonuses. Pauses while the village is raided or looted.
+        /// Has prisoners produce each of the village's goods for one hour, with the perk bonuses from
+        /// <see cref="EstateProduction.CalculateMultiplier"/>. Pauses while the village is raided or looted
+        /// or the stockpile is full (see <see cref="EstateProduction.IsProducing"/>).
         /// Errors are reported in-game per village instead of stopping the tick.
         /// </summary>
         private void ProductionTick()
@@ -208,20 +209,14 @@ namespace AgricultureEstate
                 ItemObject? productionItem = null;
                 try
                 {
-                    if (land.Prisoners.TotalManCount > 0 && village.VillageState != Village.VillageStates.BeingRaided && village.VillageState != Village.VillageStates.Looted)
+                    bool raidedOrLooted = village.VillageState == Village.VillageStates.BeingRaided || village.VillageState == Village.VillageStates.Looted;
+                    if (EstateProduction.IsProducing(land.Prisoners.TotalManCount, raidedOrLooted, EstateOutput.CountStored(land), land.StorageCapacity, land.SellToMarket))
                     {
+                        float multiplier = EstateOutput.CalculateMultiplier(village);
                         foreach ((ItemObject, float) production in (IEnumerable<(ItemObject, float)>)village.VillageType.Productions)
                         {
                             productionItem = production.Item1;
-                            float productionChance = production.Item2 * 10f;
-                            if ((village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("grain") || village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("olives") || village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("fish") || village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("date_fruit")) && Hero.MainHero.GetPerkValue(DefaultPerks.Trade.GranaryAccountant))
-                                Produce(land.Prisoners.TotalManCount, production.Item1, 1.2f * productionChance, land);
-                            else if ((village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("clay") || village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("iron") || village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("cotton") || village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("silver")) && Hero.MainHero.GetPerkValue(DefaultPerks.Trade.TradeyardForeman))
-                                Produce(land.Prisoners.TotalManCount, production.Item1, 1.2f * productionChance, land);
-                            else if (village.VillageType.PrimaryProduction.Type == ItemObject.ItemTypeEnum.Horse && Hero.MainHero.GetPerkValue(DefaultPerks.Riding.Breeder))
-                                Produce(land.Prisoners.TotalManCount, production.Item1, 1.1f * productionChance, land);
-                            else
-                                Produce(land.Prisoners.TotalManCount, production.Item1, productionChance, land);
+                            Produce(land.Prisoners.TotalManCount, production.Item1, EstateProduction.CalculateHourlyChance(production.Item2, multiplier), land);
                         }
                     }
                 }
@@ -249,9 +244,7 @@ namespace AgricultureEstate
         /// <param name="land">The estate producing.</param>
         private void Produce(int slaves, ItemObject item, float productionChance, VillageLand land)
         {
-            int stored = 0;
-            foreach (ItemRosterElement itemRosterElement in land.Stockpile)
-                stored += itemRosterElement.Amount;
+            int stored = EstateOutput.CountStored(land);
             if (stored >= land.StorageCapacity && !land.SellToMarket)
                 return;
             for (int index = 0; index < slaves; ++index)
