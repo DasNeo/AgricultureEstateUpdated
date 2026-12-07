@@ -23,6 +23,8 @@ Keep a backup of your campaign save before updating the mod or changing your mod
 
 Open the estate ledger to review your estates and their income. Hover over controls for costs, output estimates, and other details. Several controls support Shift-click shortcuts described in their tooltips.
 
+Plots are traded with the village: the purchase price goes into the village's funds, and when you sell a plot the village pays for it out of those funds. Project costs are not paid to the village.
+
 ## Rent and production
 
 ### Why does rent differ between villages?
@@ -35,9 +37,9 @@ Use the estimated output tooltip to compare estates, but treat it as an estimate
 
 ### How does prisoner labor work?
 
-Bandit prisoners can be transferred to an estate as workers. The **Forced Labor** Steward perk also allows manual transfers of non-bandit prisoners. Enable **Allow all prisoners as slaves** in the mod settings to use non-bandit prisoners without that perk. Hero prisoners are always excluded.
+Bandit prisoners can be transferred to an estate as workers. The **Forced Labor** Steward perk also allows non-bandit prisoners, for manual transfers, prisoners your clan's lords drop off, and automatic buying. Enable **Allow all prisoners as slaves** in the mod settings to use non-bandit prisoners without that perk. Hero prisoners are always excluded.
 
-Workers produce goods associated with the village. Production pauses while the village is being raided or is looted. Goods are stored at the estate unless automatic selling is enabled; production stops when storage is over capacity. Village sale prices can be lower than prices you find in towns.
+Workers produce goods associated with the village. Production pauses while the village is being raided or is looted. Goods are stored at the estate unless automatic selling is enabled; production stops when storage is full. Village sale prices can be lower than prices you find in towns.
 
 Workers can escape or revolt. Monitor the escape and revolt figures in Land Management, improve patrols, and consider the village militia when deciding how many prisoners to keep.
 
@@ -45,7 +47,7 @@ Workers can escape or revolt. Monitor the escape and revolt figures in Land Mana
 
 Enable **Buy Slaves** for the estate. Purchases require an eligible visiting party carrying suitable prisoners, free worker capacity, and enough gold in your character's purse. This is not a daily purchase from an unlimited market.
 
-By default, automatic purchases accept bandit prisoners. Enable **Allow all prisoners as slaves** to include other non-hero prisoners; automatic buying currently does not use the Forced Labor perk to expand eligibility.
+By default, automatic purchases accept bandit prisoners. With the **Forced Labor** perk or **Allow all prisoners as slaves**, they also accept other non-hero prisoners.
 
 Estates can also buy eligible prisoners when a party sells them at the village's bound town or castle. Only prisoners offered in that sale are considered, and purchases still require free capacity and enough gold. You can also transfer eligible prisoners manually.
 
@@ -53,11 +55,11 @@ Estates can also buy eligible prisoners when a party sells them at the village's
 
 | Project | Effect |
 | --- | --- |
-| Land Clearance | Converts one owned undeveloped plot into a developed plot. |
+| Land Clearance | Converts one owned undeveloped plot into a developed plot. With **Estate village growth** enabled, each cleared plot also adds 0.1 hearths per day to the village. |
 | Expand Storehouse | Adds 500 storage capacity. |
 | Increase Patrols | Reduces escape and revolt risk; up to eight upgrades. |
 
-Projects cost gold and take time. Costs and duration can be changed in the mod settings. Cancelling a project does not refund its cost.
+Projects cost gold and take time. Costs and duration can be changed in the mod settings. Cancelling a project does not refund its cost. If your land is seized during war, queued and running Land Clearance projects are dropped without a refund; other projects continue.
 
 ## Skills and perks
 
@@ -67,7 +69,7 @@ AgricultureEstate adds the following estate benefits to your character's perks. 
 | --- | --- | --- |
 | Riding | Mounted Patrols | Reduces prisoner escape chance by 20%. |
 | Riding | Breeder | Increases prisoner production by 10% in villages whose primary production is horses. |
-| Steward | Forced Labor | Allows manual transfers of non-bandit prisoners for estate labor. Heroes remain excluded; automatic buying still requires the setting described above. |
+| Steward | Forced Labor | Allows non-bandit prisoners as estate workers: manual transfers, clan hand-offs and automatic buying. Heroes remain excluded. |
 | Steward | Contractors | Reduces estate project costs by 15%. |
 | Roguery | Manhunter | Reduces automatic prisoner purchase costs by 20%. |
 | Trade | Insurance Plans | Compensates for plots lost during war: currently 80% of their configured sale value. |
@@ -87,13 +89,17 @@ Open **Mod Options** and select **Agriculture Estate** through MCM to adjust:
 - Whether non-bandit prisoners can be used without Forced Labor.
 - Available developed and undeveloped plots per village. Changes adjust availability in existing estates without removing owned land.
 - Whether land is lost when its owning faction is at war with yours. This is **enabled by default**.
+- **Estate village growth**, **enabled by default**. It changes every village, not only your estates:
+  - Villages above 600 hearths grow more slowly (−0.1 hearths per day for every 100 hearths above 600).
+  - Each plot cleared by Land Clearance adds 0.1 hearths per day to its village, helping it grow past that limit.
+  - Villages with 1,000 or more hearths go beyond the game's highest hearth level, so they produce more goods and give their town more food.
 
 ## Troubleshooting and reports
 
 - **Land Management is missing:** check that AgricultureEstate is enabled, its dependencies are installed, and you are visiting a village in a single-player campaign.
-- **No goods are being produced:** check that you have developed plots and workers, storage is not over capacity, and the village is not being raided or looted.
+- **No goods are being produced:** check that you have developed plots and workers, storage is not full, and the village is not being raided or looted.
 - **Rent has fallen:** village trade revenue fluctuates, and adding workers reduces the land available for rent.
-- **Land was lost during war:** check the setting that removes plots in hostile territory.
+- **Land was lost during war:** check the setting that removes plots in hostile territory. Seized plots and the estate's workers are lost; Land Clearance projects are dropped.
 
 Report problems through [GitHub Issues](https://github.com/DasNeo/AgricultureEstateUpdated/issues). Include your Bannerlord version, AgricultureEstate release, other enabled mods, and steps to reproduce the issue. For crashes, include the crash report or relevant log.
 

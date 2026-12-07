@@ -1,16 +1,28 @@
+using AgricultureEstate.Domain;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem.Settlements;
 
 namespace AgricultureEstate
 {
-    [HarmonyPatch(typeof(Village), "GetHearthLevel")]
+    /// <summary>
+    /// "Estate village growth" setting: villages of 1000+ hearths get levels above vanilla's 2,
+    /// which raises their production and the food they give their town. Affects every village.
+    /// </summary>
+    [HarmonyPatch(typeof(Village), nameof(Village.GetHearthLevel))]
     class HearthLevelPatch
     {
-        private static bool Prefix(ref Village __instance, ref int __result)
+        /// <summary>
+        /// Prefix on <c>Village.GetHearthLevel</c>: returns the extended level and skips the game's
+        /// method for 1000+ hearths; otherwise lets the game decide.
+        /// </summary>
+        private static bool Prefix(Village __instance, ref int __result)
         {
-            if ((double)__instance.Hearth < 1000.0)
+            if (!EstateConfiguration.EnableVillageGrowth)
                 return true;
-            __result = (int)(((double)__instance.Hearth + 200.0) / 400.0);
+            int? level = VillageGrowth.ExtendedHearthLevel(__instance.Hearth);
+            if (level == null)
+                return true;
+            __result = level.Value;
             return false;
         }
     }

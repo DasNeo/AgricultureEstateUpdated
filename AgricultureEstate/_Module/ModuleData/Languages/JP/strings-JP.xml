@@ -43,7 +43,7 @@
   <string id="agricultureestate_ui_upgrade_patrols" text="巡回の強化"/>
   <string id="agricultureestate_hint_patrol_upgrade" text="警備の増加により逃亡確率-0.5%{newline}最高8レベルまで、1レベルごとに反乱発生確率-0.1%{newline}{PATROL_UPGRADE_COST}{GOLD_ICON}の費用{newline}240時間の工期"/>
   <string id="agricultureestate_ui_land_clearance" text="土地の開拓"/>
-  <string id="agricultureestate_hint_land_clearing" text="土地の開墾により未使用の開拓地を1つ得られる。{newline}{LAND_CLEARING_COST}{GOLD_ICON}の費用{newline}未使用開拓地の増加は村の成長率を少し増加させる{newline}240時間の工期"/>
+  <string id="agricultureestate_hint_land_clearing" text="土地の開墾により未使用の開拓地を1つ得られる。{newline}{LAND_CLEARING_COST}{GOLD_ICON}の費用{newline}240時間の工期"/>
   <string id="agricultureestate_gamemenu_land_management" text="農園の管理"/>
   <string id="agricultureestate_ui_landplots" text="開拓地の権利書"/>
   <string id="agricultureestate_ui_land_usage" text="農園の用途:"/>
@@ -93,7 +93,7 @@
   <string id="agricultureestate_estimated_daily_output_entry" text="{NEWLINE}{MULTIPLIER} x {ITEM}" />
   <string id="agricultureestate_estimated_daily_output_rent" text="{MULTIPLIER}{GOLD_ICON} x 土地の地代" />
   <string id="agricultureestate_lord_sold_prisoners" text="{LORD_NAME}が、{SETTLEMENT_NAME}のあなたの農園に{SETTLEMENT_NAME}の囚人を{SELL_PRICE}{GOLD_ICON}で売却した"/>
-  <string id="agricultureestate_lord_brought_prisoners" text="{LORD_NAME}が{SETTLEMENT_NAME}のあなたの農園に{PRIOSNER_COUNT}人の囚人を提供した。"/>
+  <string id="agricultureestate_lord_brought_prisoners" text="{LORD_NAME}が{SETTLEMENT_NAME}のあなたの農園に{PRISONER_COUNT}人の囚人を提供した。"/>
   <string id="agricultureestate_stockpile" text="保管所"/>
   <string id="agricultureestate_slaves" text="奴隷"/>
   <string id="agricultureestate_mcm_dev_buy" text="開拓地の購入価格" />
