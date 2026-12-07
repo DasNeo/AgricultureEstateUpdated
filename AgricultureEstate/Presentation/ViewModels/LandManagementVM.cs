@@ -615,30 +615,29 @@ namespace AgricultureEstate
             string str = new TextObject("{=agricultureestate_estimated_daily_output}Estimated Daily Output").ToString();
             if (_village_land.Village is not null)
             {
-                foreach ((ItemObject, float) production in (IEnumerable<(ItemObject, float)>)_village_land.Village.VillageType.Productions)
+                // Same rules as EstateSimulation.ProductionTick and the daily rent payout.
+                if (EstateOutput.IsProducing(_village_land))
                 {
-                    if (production.Item2 > 0.0 && this._village_land.Prisoners.TotalManCount > 0)
+                    int prisoners = _village_land.Prisoners.TotalManCount;
+                    float multiplier = EstateOutput.CalculateMultiplier(_village_land.Village);
+                    foreach ((ItemObject, float) production in (IEnumerable<(ItemObject, float)>)_village_land.Village.VillageType.Productions)
                     {
-                        float num = 1f;
-                        if ((this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("grain") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("olives") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("fish") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("date_fruit")) && Hero.MainHero.GetPerkValue(DefaultPerks.Trade.GranaryAccountant))
-                            num = 1.2f;
-                        else if ((this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("clay") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("iron") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("cotton") || this._village_land.Village.VillageType.PrimaryProduction == MBObjectManager.Instance.GetObject<ItemObject>("silver")) && Hero.MainHero.GetPerkValue(DefaultPerks.Trade.TradeyardForeman))
-                            num = 1.2f;
-                        else if (this._village_land.Village.VillageType.PrimaryProduction.Type == ItemObject.ItemTypeEnum.Horse && Hero.MainHero.GetPerkValue(DefaultPerks.Riding.Breeder))
-                            num = 1.1f;
+                        if (production.Item2 <= 0f)
+                            continue;
+                        float daily = EstateProduction.CalculateDailyOutput(prisoners, production.Item2, multiplier, EstateConfiguration.SlaveProductionScale);
                         str += new TextObject("{=agricultureestate_estimated_daily_output_entry}{NEWLINE}{MULTIPLIER} X {ITEM}",
                             new Dictionary<string, object>()
                             {
-                                { "MULTIPLIER", string.Format("{0:0.00}", (float)((double)num * 24.0 * EstateConfiguration.SlaveProductionScale * _village_land.Prisoners.TotalManCount * production.Item2 / 1000.0)) },
+                                { "MULTIPLIER", string.Format("{0:0.00}", daily) },
                                 { "ITEM",  production.Item1.Name }
                             }).ToString();
                     }
                 }
-                float num1 = (float)(_village_land.Village.TradeTaxAccumulated * (this._village_land.OwnedPlots == 0 ? 0.0 : (double)Math.Max(0.0f, (float)((10.0 * _village_land.OwnedPlots - _village_land.Prisoners.TotalManCount) / (10.0 * _village_land.OwnedPlots)))) / 100.0) * _village_land.OwnedPlots * EstateConfiguration.LandRentScale;
+                float rent = EstateIncome.CalculateRent(_village_land);
                 MBInformationManager.ShowHint(str + "\n" + new TextObject(
                     "{=agricultureestate_estimated_daily_output_rent}{MULTIPLIER}{GOLD_ICON} X Land Rent",
                     new Dictionary<string, object>() {
-                        { "MULTIPLIER", string.Format("{0:0.00}", num1) }
+                        { "MULTIPLIER", string.Format("{0:0.00}", rent) }
                     }));
             }
         }
