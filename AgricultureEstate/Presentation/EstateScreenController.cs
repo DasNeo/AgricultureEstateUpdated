@@ -7,6 +7,7 @@ using TaleWorlds.ScreenSystem;
 
 namespace AgricultureEstate
 {
+    /// <summary>Opens and closes the mod's two screens as Gauntlet layers on the current screen: Land Management (layer 1) and the estate ledger (layer 2).</summary>
     internal static class EstateScreenController
     {
         private static GauntletLayer? layer;
@@ -19,7 +20,9 @@ namespace AgricultureEstate
 
         private static GauntletMovieIdentifier? gauntletMovie2Identifier;
 
+        /// <summary>The open ledger's view model, or null while the ledger is closed.</summary>
         public static EstateListVM? estateListVM;
+        /// <summary>Opens Land Management for an estate, or for the current village's estate when none is given. Does nothing if it is already open.</summary>
         public static void CreateVMLayer(VillageLand? village = null)
         {
             if (village is null)
@@ -46,6 +49,7 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>Closes Land Management, if open.</summary>
         public static void DeleteVMLayer()
         {
             ScreenBase topScreen = ScreenManager.TopScreen;
@@ -62,6 +66,7 @@ namespace AgricultureEstate
             landManagementVM = null;
         }
 
+        /// <summary>Opens the estate ledger. Does nothing if it is already open.</summary>
         public static void CreateVMLayer2()
         {
             try
@@ -87,6 +92,7 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>Closes the estate ledger, if open.</summary>
         public static void DeleteVMLayer2()
         {
             ScreenBase topScreen = ScreenManager.TopScreen;

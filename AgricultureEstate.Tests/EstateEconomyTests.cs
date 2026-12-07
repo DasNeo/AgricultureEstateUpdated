@@ -31,5 +31,21 @@ namespace AgricultureEstate.Tests
         [InlineData(50, 8, 0.2f)]
         public void RevoltRiskPreservesMilitiaThresholds(int prisoners, int patrols, float expected) =>
             Assert.Equal(expected, EstateEconomy.CalculateRevoltRisk(prisoners, 10f, patrols), 5);
+
+        [Theory]
+        [InlineData(0, 200, 0)]
+        [InlineData(1, 200, 160)]
+        [InlineData(3, 200, 480)]
+        [InlineData(3, 0, 0)]
+        public void WarRefundIsEightyPercentOfSaleValue(int plots, int sellPrice, int expected) =>
+            Assert.Equal(expected, EstateEconomy.CalculateWarRefund(plots, sellPrice));
+
+        [Theory]
+        [InlineData(9, 1f, true)]
+        [InlineData(10, 1f, false)]
+        [InlineData(0, 0f, false)]
+        [InlineData(999, 100f, true)]
+        public void ChanceRollHitsExactlyPercentTimesTenOutOfAThousand(int roll, float percent, bool expected) =>
+            Assert.Equal(expected, EstateEconomy.IsChanceHit(roll, percent));
     }
 }

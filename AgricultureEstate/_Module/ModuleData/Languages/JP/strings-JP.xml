@@ -43,7 +43,7 @@
   <string id="agricultureestate_ui_upgrade_patrols" text="巡回の強化"/>
   <string id="agricultureestate_hint_patrol_upgrade" text="警備の増加により逃亡確率-0.5%{newline}最高8レベルまで、1レベルごとに反乱発生確率-0.1%{newline}{PATROL_UPGRADE_COST}{GOLD_ICON}の費用{newline}240時間の工期"/>
   <string id="agricultureestate_ui_land_clearance" text="土地の開拓"/>
-  <string id="agricultureestate_hint_land_clearing" text="土地の開墾により未使用の開拓地を1つ得られる。{newline}{LAND_CLEARING_COST}{GOLD_ICON}の費用{newline}未使用開拓地の増加は村の成長率を少し増加させる{newline}240時間の工期"/>
+  <string id="agricultureestate_hint_land_clearing" text="土地の開墾により未使用の開拓地を1つ得られる。{newline}{LAND_CLEARING_COST}{GOLD_ICON}の費用{newline}240時間の工期"/>
   <string id="agricultureestate_gamemenu_land_management" text="農園の管理"/>
   <string id="agricultureestate_ui_landplots" text="開拓地の権利書"/>
   <string id="agricultureestate_ui_land_usage" text="農園の用途:"/>

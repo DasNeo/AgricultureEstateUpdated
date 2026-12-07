@@ -12,9 +12,20 @@ using TaleWorlds.Localization;
 
 namespace AgricultureEstate
 {
+    /// <summary>
+    /// The estate campaign behavior: saves and loads all estates, runs the hourly and daily
+    /// simulation, adds the village "Land Management" menu, and moves prisoners into estates
+    /// when parties enter a village.
+    /// </summary>
     public class AgricultureEstateBehavior : CampaignBehaviorBase
     {
+        /// <summary>
+        /// Every village estate in the current campaign, keyed by village settlement.
+        /// Saved under the key <c>"_village_land"</c>; the key and type must not change.
+        /// </summary>
         public static Dictionary<Settlement, VillageLand> VillageLands = new Dictionary<Settlement, VillageLand>();
+
+        /// <summary>Production sales collected by all estates at the last daily tick. Not read anywhere.</summary>
         public static int LastDayTotalSales;
         private readonly EstateSimulation _simulation = new EstateSimulation(() => VillageLands, new Random());
 
@@ -33,8 +44,14 @@ namespace AgricultureEstate
             VillageLands.Clear();
         }
 
+        /// <summary>Returns the estate's current daily rent. Kept for compatibility; use <see cref="EstateIncome.CalculateRent"/>.</summary>
         public static float CalculateGold(VillageLand land) => EstateIncome.CalculateRent(land);
 
+        /// <summary>
+        /// When a party enters a village with an estate: parties of the player's clan drop off eligible
+        /// prisoners for free, and other lords sell them to the estate if its "Buy Slaves" is on.
+        /// Limited by free worker capacity and, for purchases, the player's gold.
+        /// </summary>
         private void OnSettlementEntered(MobileParty party, Settlement settlement, Hero hero)
         {
             CharacterObject? bandit = GetBandit(party);
@@ -89,6 +106,10 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>
+        /// Returns the first non-hero prisoner in the party that may work an estate (bandits, or any
+        /// prisoner when "Allow all prisoners as slaves" is on), or null if there is none.
+        /// </summary>
         private CharacterObject? GetBandit(MobileParty party)
         {
             if (party == null || Equals(party.PrisonRoster, null))
@@ -105,6 +126,7 @@ namespace AgricultureEstate
 
         private void HourlyTick() => _simulation.HourlyTick();
 
+        /// <summary>Adds the "Land Management" option to the village menu, which opens the estate screen.</summary>
         private void MenuItems(CampaignGameStarter campaignGameStarter) => campaignGameStarter.AddGameMenuOption("village", "village_land", new TextObject("{=agricultureestate_gamemenu_land_management}Land Management").ToString(),
             (args) =>
             {
@@ -123,6 +145,10 @@ namespace AgricultureEstate
             set => EstateScreenController.estateListVM = value;
         }
 
+        /// <summary>
+        /// Returns the estate for a village settlement, creating and registering an empty one
+        /// on first use.
+        /// </summary>
         public static VillageLand GetVillageLand(Settlement settlement)
         {
             VillageLand villageLand1;
@@ -133,6 +159,10 @@ namespace AgricultureEstate
             return villageLand2;
         }
 
+        /// <summary>
+        /// Saves or loads <see cref="VillageLands"/> under <c>"_village_land"</c>, then drops estates
+        /// whose village no longer has an owner.
+        /// </summary>
         public override void SyncData(IDataStore dataStore)
         {
             if (!dataStore.SyncData<Dictionary<Settlement, VillageLand>>("_village_land", ref VillageLands))
