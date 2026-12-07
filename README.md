@@ -37,7 +37,7 @@ Use the estimated output tooltip to compare estates, but treat it as an estimate
 
 ### How does prisoner labor work?
 
-Bandit prisoners can be transferred to an estate as workers. The **Forced Labor** Steward perk also allows manual transfers of non-bandit prisoners. Enable **Allow all prisoners as slaves** in the mod settings to use non-bandit prisoners without that perk. Hero prisoners are always excluded.
+Bandit prisoners can be transferred to an estate as workers. The **Forced Labor** Steward perk also allows non-bandit prisoners, for manual transfers, prisoners your clan's lords drop off, and automatic buying. Enable **Allow all prisoners as slaves** in the mod settings to use non-bandit prisoners without that perk. Hero prisoners are always excluded.
 
 Workers produce goods associated with the village. Production pauses while the village is being raided or is looted. Goods are stored at the estate unless automatic selling is enabled; production stops when storage is full. Village sale prices can be lower than prices you find in towns.
 
@@ -47,7 +47,7 @@ Workers can escape or revolt. Monitor the escape and revolt figures in Land Mana
 
 Enable **Buy Slaves** for the estate. Purchases require an eligible visiting party carrying suitable prisoners, free worker capacity, and enough gold in your character's purse. This is not a daily purchase from an unlimited market.
 
-By default, automatic purchases accept bandit prisoners. Enable **Allow all prisoners as slaves** to include other non-hero prisoners; automatic buying currently does not use the Forced Labor perk to expand eligibility.
+By default, automatic purchases accept bandit prisoners. With the **Forced Labor** perk or **Allow all prisoners as slaves**, they also accept other non-hero prisoners.
 
 Estates can also buy eligible prisoners when a party sells them at the village's bound town or castle. Only prisoners offered in that sale are considered, and purchases still require free capacity and enough gold. You can also transfer eligible prisoners manually.
 
@@ -69,7 +69,7 @@ AgricultureEstate adds the following estate benefits to your character's perks. 
 | --- | --- | --- |
 | Riding | Mounted Patrols | Reduces prisoner escape chance by 20%. |
 | Riding | Breeder | Increases prisoner production by 10% in villages whose primary production is horses. |
-| Steward | Forced Labor | Allows manual transfers of non-bandit prisoners for estate labor. Heroes remain excluded; automatic buying still requires the setting described above. |
+| Steward | Forced Labor | Allows non-bandit prisoners as estate workers: manual transfers, clan hand-offs and automatic buying. Heroes remain excluded. |
 | Steward | Contractors | Reduces estate project costs by 15%. |
 | Roguery | Manhunter | Reduces automatic prisoner purchase costs by 20%. |
 | Trade | Insurance Plans | Compensates for plots lost during war: currently 80% of their configured sale value. |

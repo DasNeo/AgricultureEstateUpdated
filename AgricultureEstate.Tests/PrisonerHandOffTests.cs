@@ -58,6 +58,24 @@ namespace AgricultureEstate.Tests
         }
 
         [Fact]
+        public void ForcedLaborLetsClanLordsAndSellersHandOverNonBandits()
+        {
+            var regular = new CharacterObject();
+            _party.ActualClan = _playerClan;
+            _party.PrisonRoster.AddToCounts(regular, 2);
+            Hero.MainHero.Perks.Add(TaleWorlds.CampaignSystem.CharacterDevelopment.DefaultPerks.Steward.ForcedLabor);
+
+            Enter(_lord);
+            Assert.Equal(2, _land.Prisoners.GetTroopCount(regular));
+
+            _party.ActualClan = null;
+            _land.BuySlaves = true;
+            _party.PrisonRoster.AddToCounts(regular, 1);
+            Enter(_lord);
+            Assert.Equal(3, _land.Prisoners.GetTroopCount(regular));
+        }
+
+        [Fact]
         public void OtherLordSellsOnlyWhenBuySlavesIsOn()
         {
             _party.PrisonRoster.AddToCounts(_bandit, 3);

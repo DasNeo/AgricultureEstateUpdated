@@ -47,7 +47,8 @@ namespace TaleWorlds.CampaignSystem
         public int Gold;
         public string Name = "Seller";
         public Clan? Clan;
-        public bool GetPerkValue(object perk) => false;
+        public HashSet<object> Perks = new HashSet<object>();
+        public bool GetPerkValue(object perk) => Perks.Contains(perk);
     }
     internal sealed class Campaign
     {
@@ -62,6 +63,7 @@ namespace TaleWorlds.CampaignSystem.CharacterDevelopment
     internal static class DefaultPerks
     {
         internal static class Roguery { public static readonly object Manhunter = new object(); }
+        internal static class Steward { public static readonly object ForcedLabor = new object(); }
     }
 }
 namespace TaleWorlds.CampaignSystem.Party

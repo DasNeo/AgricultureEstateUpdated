@@ -323,13 +323,7 @@ namespace AgricultureEstate
         {
             if (IsShiftDown())
             {
-                int num = this._village_land.OwnedPlots * 10 - this._village_land.Prisoners.TotalManCount;
-                for (CharacterObject? bandit = this.getBandit(MobileParty.MainParty); bandit != null && num > 0; --num)
-                {
-                    MobileParty.MainParty.PrisonRoster.AddToCounts(bandit, -1, false, 0, 0, true, -1);
-                    this._village_land.Prisoners.AddToCounts(bandit, 1, false, 0, 0, true, -1);
-                    bandit = this.getBandit(MobileParty.MainParty);
-                }
+                EstatePrisonerTransfer.MoveToEstate(_village_land, MobileParty.MainParty.PrisonRoster);
                 EstateScreenController.DeleteVMLayer();
                 EstateScreenController.CreateVMLayer(_village_land);
             }
@@ -390,25 +384,14 @@ namespace AgricultureEstate
             }
         }
 
-        /// <summary>Returns the first non-hero prisoner in the party that may work an estate (bandits, any prisoner with the setting or Forced Labor), or null.</summary>
-        private CharacterObject? getBandit(MobileParty party)
-        {
-            foreach (TroopRosterElement troopRosterElement in party.PrisonRoster.GetTroopRoster())
-            {
-                if ((EstateConfiguration.AllowAllPrisonersAsSlaves || troopRosterElement.Character.Occupation == Occupation.Bandit || Hero.MainHero.GetPerkValue(DefaultPerks.Steward.ForcedLabor)) && !(troopRosterElement.Character).IsHero)
-                    return troopRosterElement.Character;
-            }
-            return null;
-        }
-
-        /// <summary>Party screen rule: only eligible non-hero prisoners can be moved to the estate.</summary>
+        /// <summary>Party screen rule: only prisoners that may work an estate can be moved to it.</summary>
         private bool TroopTransferableDelegate(
           CharacterObject character,
           PartyScreenLogic.TroopType type,
           PartyScreenLogic.PartyRosterSide side,
           PartyBase LeftOwnerParty)
         {
-            return !character.IsHero && type != PartyScreenLogic.TroopType.Member && type == PartyScreenLogic.TroopType.Prisoner && (EstateConfiguration.AllowAllPrisonersAsSlaves || character.Occupation == Occupation.Bandit || Hero.MainHero.GetPerkValue(DefaultPerks.Steward.ForcedLabor));
+            return type == PartyScreenLogic.TroopType.Prisoner && EstatePrisonerTransfer.CanWorkEstate(character);
         }
 
         /// <summary>Party screen "Done": refuses if the estate would hold more prisoners than its plots allow, otherwise keeps the new estate roster.</summary>
@@ -602,7 +585,7 @@ namespace AgricultureEstate
 
         /// <summary>Tooltip: which prisoners can work, capacity, and the Shift-click deposit.</summary>
         public void ExecuteBeginHint7() => MBInformationManager.ShowHint(new TextObject(
-            EstateConfiguration.AllowAllPrisonersAsSlaves || Hero.MainHero.GetPerkValue(DefaultPerks.Steward.ForcedLabor)
+            EstatePrisonerTransfer.AllowsNonBandits()
                 ? "{=agricultureestate_hint_all_prisoners_as_slaves}All non-hero prisoners can be used as labor.\nCapacity for slaves determined by number of owned plots\nShift click to quick deposit"
                 : "{=agricultureestate_hint_prisoner_as_slaves}Bandits prisoners can be used as labor.\nCapacity for slaves determined by number of owned plots\nShift click to quick deposit").ToString());
 
@@ -696,7 +679,7 @@ namespace AgricultureEstate
 
         /// <summary>Tooltip: automatic prisoner buying and its Shift-click.</summary>
         public void ExecuteBeginHint17() => MBInformationManager.ShowHint(new TextObject(
-            EstateConfiguration.AllowAllPrisonersAsSlaves
+            EstatePrisonerTransfer.AllowsNonBandits()
                 ? "{=agricultureestate_hint_auto_buy_all_prisoners}Automatically buy non-hero prisoners from any party that visits this village\nClick to turn {STATUS}"
                 : "{=agricultureestate_hint_auto_buy_prisoners}Automatically buy bandits prisoners from any party that visits this village\nClick to turn {STATUS}")
           .SetTextVariable("STATUS", (this.BuySlaves ? new TextObject("{=agricultureestate_off}Off").ToString() : new TextObject("{=agricultureestate_on}On").ToString())).ToString()

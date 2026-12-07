@@ -19,11 +19,16 @@ namespace AgricultureEstate
     internal static class EstatePrisonerTransfer
     {
         /// <summary>
-        /// Returns whether a prisoner may work an estate without the player's say: non-heroes that are
-        /// bandits, or any non-hero with "Allow all prisoners as slaves".
+        /// Returns whether a prisoner may work an estate: non-heroes that are bandits, or any non-hero
+        /// with "Allow all prisoners as slaves" or the player's Steward Forced Labor perk. Used by every
+        /// way prisoners reach an estate: the party screen, Shift-click, hand-offs and purchases.
         /// </summary>
         internal static bool CanWorkEstate(CharacterObject character) =>
-            !character.IsHero && (EstateConfiguration.AllowAllPrisonersAsSlaves || character.Occupation == Occupation.Bandit);
+            !character.IsHero && (character.Occupation == Occupation.Bandit || AllowsNonBandits());
+
+        /// <summary>Returns whether non-bandit prisoners may work estates: the setting or the Forced Labor perk.</summary>
+        internal static bool AllowsNonBandits() =>
+            EstateConfiguration.AllowAllPrisonersAsSlaves || Hero.MainHero.GetPerkValue(DefaultPerks.Steward.ForcedLabor);
 
         /// <summary>Returns how many more prisoners the estate can hold: 10 per owned plot.</summary>
         internal static int FreeCapacity(VillageLand land) =>
