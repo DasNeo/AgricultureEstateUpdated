@@ -71,6 +71,10 @@ jobs:
     concurrency:
       group: bannerlord-preview-pr-${{ needs.identify.outputs.number }}
       cancel-in-progress: false
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+      source: ${{ steps.publish.outputs.source }}
+      package: ${{ steps.publish.outputs.package }}
     steps:
       # Privileged jobs use publisher code from the default branch, never PR code.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -85,6 +89,7 @@ jobs:
           name: pr-preview
           path: preview
       - name: Publish, update, or remove the PR prerelease
+        id: publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -98,3 +103,91 @@ jobs:
           } else {
             ./scripts/Manage-Prerelease.ps1 -PullRequestNumber $env:PR_NUMBER -RunId $env:SOURCE_RUN_ID -ArtifactDirectory preview
           }
+
+  nexus-target:
+    # Decide before the approval gate whether this game version is mirrored at all,
+    # so unmapped versions never ask for an approval.
+    needs: [identify, manage]
+    if: github.event_name == 'workflow_run' && needs.manage.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      file_id: ${{ steps.target.outputs.file_id }}
+      category: ${{ steps.target.outputs.category }}
+      update_mod_version: ${{ steps.target.outputs.update_mod_version }}
+      game_version: ${{ steps.target.outputs.game_version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Resolve the Nexus Mods file for this game version
+        id: target
+        shell: pwsh
+        env:
+          PACKAGE: ${{ needs.manage.outputs.package }}
+        run: ./scripts/Resolve-NexusTarget.ps1 -ConfigPath .github/nexus-files.json -Package $env:PACKAGE
+      - name: Require an approval gate on the nexus environment
+        if: steps.target.outputs.file_id != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # GitHub creates a missing environment without protection on first use,
+          # which would upload every build unreviewed. Refuse instead.
+          $json = gh api "repos/$env:GH_REPO/environments/nexus" 2>&1
+          if ($LASTEXITCODE -ne 0) { throw "The 'nexus' environment does not exist. See docs/BUILDING.md." }
+          $environment = $json -join "`n" | ConvertFrom-Json
+          if (-not @($environment.protection_rules | Where-Object type -eq 'required_reviewers').Count) {
+            throw "The 'nexus' environment must have required reviewers. See docs/BUILDING.md."
+          }
+
+  nexus:
+    # Mirrors the published preview to its Nexus Mods file after a maintainer approves it.
+    needs: [identify, manage, nexus-target]
+    if: needs.nexus-target.outputs.file_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: nexus
+    permissions:
+      contents: read
+    # One pending approval per Nexus file: a newer build replaces an older one still waiting.
+    concurrency:
+      group: nexus-file-${{ needs.nexus-target.outputs.file_id }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Revalidate and stage the approved preview
+        id: stage
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.identify.outputs.number }}
+          SOURCE: ${{ needs.manage.outputs.source }}
+          PACKAGE: ${{ needs.manage.outputs.package }}
+          GAME_VERSION: ${{ needs.nexus-target.outputs.game_version }}
+        run: >-
+          ./scripts/Get-NexusUpload.ps1 -PullRequestNumber $env:PR_NUMBER -SourceCommit $env:SOURCE
+          -Package $env:PACKAGE -GameVersion $env:GAME_VERSION -BuildNumber $env:GITHUB_RUN_NUMBER
+          -OutputDirectory "$env:RUNNER_TEMP/nexus"
+      - name: Upload to Nexus Mods
+        if: steps.stage.outputs.file != ''
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ needs.nexus-target.outputs.file_id }}
+          filename: ${{ steps.stage.outputs.file }}
+          version: ${{ steps.stage.outputs.version }}
+          display_name: ${{ steps.stage.outputs.display_name }}
+          description: ${{ steps.stage.outputs.description }}
+          category: ${{ needs.nexus-target.outputs.category }}
+          archive_existing_version: 'true'
+          update_mod_version: ${{ needs.nexus-target.outputs.update_mod_version }}

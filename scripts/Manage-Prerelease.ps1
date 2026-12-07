@@ -127,3 +127,5 @@ Invoke-Gh -Arguments @('release', 'edit', $tag, '--repo', $repo, '--draft=false'
 $url = "https://github.com/$repo/releases/tag/$tag"
 Write-Host "Preview: $url"
 if ($env:GITHUB_STEP_SUMMARY) { "PR prerelease: $url (commit $source)" >> $env:GITHUB_STEP_SUMMARY }
+# Downstream jobs (the Nexus Mods mirror) act only on a preview that was actually published.
+if ($env:GITHUB_OUTPUT) { "published=true`nsource=$source`npackage=$package" >> $env:GITHUB_OUTPUT }
