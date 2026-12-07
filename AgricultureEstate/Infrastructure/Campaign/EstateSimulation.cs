@@ -77,7 +77,7 @@ namespace AgricultureEstate
                     continue;
 
                 InformationManager.DisplayMessage(new InformationMessage(
-                    Localization.SetTextVariables("{=agricultureestate_land_lost_due_to_war}Your lands in the village of {SETTLEMENT_NAME} has been siezed due to war with {WAR_TARGET}",
+                    Localization.SetTextVariables("{=agricultureestate_land_lost_due_to_war}Your lands in the village of {SETTLEMENT_NAME} have been seized due to war with {WAR_TARGET}",
                     new KeyValuePair<string, string?>("SETTLEMENT_NAME", village.Name.ToString()),
                     new KeyValuePair<string, string?>("WAR_TARGET", ownerFaction.Name.ToString())).ToString()));
 
@@ -132,7 +132,7 @@ namespace AgricultureEstate
                         banditParty.MemberRoster.AddToCounts(character, 1, false, 0, 0, true, -1);
                     }
                     InformationManager.ShowInquiry(new InquiryData(new TextObject("{=agricultureestate_slave_revolt_title}Slave Revolt").ToString(),
-                        Localization.SetTextVariables("{=agricultureestate_slave_revolt_description}The slave at your estate in the village of {SETTLEMENT_NAME} have revolted.",
+                        Localization.SetTextVariables("{=agricultureestate_slave_revolt_description}The slaves at your estate in the village of {SETTLEMENT_NAME} have revolted.",
                         new KeyValuePair<string, string?>("SETTLEMENT_NAME", village.Name.ToString())).ToString(),
                         true, false, new TextObject("{=agricultureestate_slave_revolt_button_text}Not Good").ToString(), "", null, null), false);
                     

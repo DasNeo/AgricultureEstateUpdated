@@ -99,9 +99,9 @@ namespace AgricultureEstate
                 int moved = MoveToEstate(land, party.PrisonRoster);
                 if (moved > 0)
                     InformationManager.DisplayMessage(new InformationMessage(
-                        Localization.SetTextVariables("{=agricultureestate_lord_brought_prisoners}{LORD_NAME} transfered {PRIOSNER_COUNT} prisoners to your estate in {SETTLEMENT_NAME}",
+                        Localization.SetTextVariables("{=agricultureestate_lord_brought_prisoners}{LORD_NAME} transferred {PRISONER_COUNT} prisoners to your estate in {SETTLEMENT_NAME}",
                         new KeyValuePair<string, string?>("LORD_NAME", hero.Name.ToString()),
-                        new KeyValuePair<string, string?>("PRIOSNER_COUNT", moved.ToString()),
+                        new KeyValuePair<string, string?>("PRISONER_COUNT", moved.ToString()),
                         new KeyValuePair<string, string?>("SETTLEMENT_NAME", settlement.Name.ToString())).ToString()));
             }
             else if (land.BuySlaves)

@@ -93,7 +93,7 @@
   <string id="agricultureestate_estimated_daily_output_entry" text="{NEWLINE}{MULTIPLIER} x {ITEM}" />
   <string id="agricultureestate_estimated_daily_output_rent" text="{MULTIPLIER}{GOLD_ICON} x 土地の地代" />
   <string id="agricultureestate_lord_sold_prisoners" text="{LORD_NAME}が、{SETTLEMENT_NAME}のあなたの農園に{SETTLEMENT_NAME}の囚人を{SELL_PRICE}{GOLD_ICON}で売却した"/>
-  <string id="agricultureestate_lord_brought_prisoners" text="{LORD_NAME}が{SETTLEMENT_NAME}のあなたの農園に{PRIOSNER_COUNT}人の囚人を提供した。"/>
+  <string id="agricultureestate_lord_brought_prisoners" text="{LORD_NAME}が{SETTLEMENT_NAME}のあなたの農園に{PRISONER_COUNT}人の囚人を提供した。"/>
   <string id="agricultureestate_stockpile" text="保管所"/>
   <string id="agricultureestate_slaves" text="奴隷"/>
   <string id="agricultureestate_mcm_dev_buy" text="開拓地の購入価格" />

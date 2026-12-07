@@ -30,7 +30,7 @@ namespace AgricultureEstate
         public float SlaveProductionScale { get; set; } = 1f;
         [SettingPropertyFloatingInteger("{=agricultureestate_mcm_slave_decline}Slave decline rate modifier", 0, 2, RequireRestart = false, Order = 8, HintText = "{=agricultureestate_mcm_slave_decline_hint}Setting the modifier to 0 disables slave decline.")]
         public float SlaveDeclineModifier { get; set; } = 1f;
-        [SettingPropertyBool("{=agricultureestate_war_plots_destroy}Whether or not your bought plots should be destroyed when entering war with the owning faction)", RequireRestart = false, Order = 9)]
+        [SettingPropertyBool("{=agricultureestate_war_plots_destroy}Whether or not your bought plots should be destroyed when entering war with the owning faction", RequireRestart = false, Order = 9)]
         public bool DestroyPlotsOnWar { get; set; } = true;
 
         [SettingPropertyBool("{=agricultureestate_mcm_all_prisoners}Allow all prisoners as slaves", RequireRestart = false, Order = 10, HintText = "{=agricultureestate_mcm_all_prisoners_hint}Allow non-bandit prisoners as slave labor without the Forced Labor perk. Applies to transfers and automatic purchases. Heroes remain excluded.")]

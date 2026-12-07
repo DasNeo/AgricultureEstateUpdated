@@ -337,7 +337,7 @@ namespace AgricultureEstate
                         LeftPartyPrisonersSizeLimit = _village_land.OwnedPlots * 10,
                         RightPartyMembersSizeLimit = PartyBase.MainParty.PartySizeLimit,
                         RightPartyPrisonersSizeLimit = PartyBase.MainParty.PrisonerSizeLimit,
-                        LeftPartyName = new TextObject("Slaves", null),
+                        LeftPartyName = new TextObject("{=agricultureestate_ui_slaves}Slaves"),
                         RightPartyName = PartyBase.MainParty.Name,
                         TroopTransferableDelegate = new IsTroopTransferableDelegate(TroopTransferableDelegate),
                         PartyPresentationDoneButtonDelegate = new PartyPresentationDoneButtonDelegate(ManageDone),
@@ -346,7 +346,7 @@ namespace AgricultureEstate
                         PartyPresentationCancelButtonDelegate = null,
                         IsDismissMode = true,
                         IsTroopUpgradesDisabled = false,
-                        Header = new TextObject("Manage Slaves", null),
+                        Header = new TextObject("{=agricultureestate_ui_manage_slaves}Manage Slaves"),
                         PartyScreenClosedDelegate = null,
                         TransferHealthiesGetWoundedsFirst = false,
                         ShowProgressBar = false,
@@ -452,7 +452,7 @@ namespace AgricultureEstate
             string? message = result switch
             {
                 EstateCommandResult.NotEnoughGold => "{=agricultureestate_not_enough_gold}Not enough gold",
-                EstateCommandResult.PrisonerCapacityExceeded => "{=agricultureestate_slave_capacity_exceed_when_land_sold}Selling land will cause slaves to exceede capacity. Remove slaves before selling",
+                EstateCommandResult.PrisonerCapacityExceeded => "{=agricultureestate_slave_capacity_exceed_when_land_sold}Selling land will cause slaves to exceed capacity. Remove slaves before selling",
                 EstateCommandResult.LandReservedForClearance => "{=agricultureestate_tried_selling_clearing_land}All owned land is being cleared.\nCancel land clearance project before selling",
                 EstateCommandResult.NotEnoughUndevelopedPlots => "{=agricultureestate_not_enough_undev_plots}Not enough owned undeveloped plots",
                 EstateCommandResult.MaximumPatrolLevel => "{=agricultureestate_max_patrol_upgrade}Can only be upgraded a max of 8 times",
@@ -609,10 +609,10 @@ namespace AgricultureEstate
         }
 
         /// <summary>Tooltip: how the stockpile works and the Shift-click withdraw.</summary>
-        public void ExecuteBeginStockpileHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_production}Goods produced will be added to the stockpile and can be withdrawn at a later time.\n  If storage capacity is exceeded, then production will stop.\nShift click to quick withdrawl all").ToString());
+        public void ExecuteBeginStockpileHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_production}Goods produced will be added to the stockpile and can be withdrawn at a later time.\n  If storage capacity is exceeded, then production will stop.\nShift click to quick withdraw all").ToString());
 
         /// <summary>Tooltip: selling to the village market.</summary>
-        public void ExecuteBeginSellToMarketHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_sell_goods_to_village}Goods produce can be set to be automatically sold to the village market.\nBe aware the the village market tend to pay less for goods than town markets\nClick to turn {STATUS}").SetTextVariable("STATUS", (this.SellToMarket ? new TextObject("{=agricultureestate_off}Off").ToString() : new TextObject("{=agricultureestate_on}On").ToString())).ToString());
+        public void ExecuteBeginSellToMarketHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_sell_goods_to_village}Goods produce can be set to be automatically sold to the village market.\nBe aware that the village market tends to pay less for goods than town markets\nClick to turn {STATUS}").SetTextVariable("STATUS", (this.SellToMarket ? new TextObject("{=agricultureestate_off}Off").ToString() : new TextObject("{=agricultureestate_on}On").ToString())).ToString());
 
         /// <summary>Tooltip: Land Clearance cost and duration, plus its growth bonus when Estate village growth is on.</summary>
         public void ExecuteBeginLandClearanceHint() => MBInformationManager.ShowHint(
@@ -669,7 +669,7 @@ namespace AgricultureEstate
           + new TextObject("{=agricultureestate_shift_click_hint}{NEWLINE}Shift click will set all estates").ToString());
 
         /// <summary>Tooltip: the estate ledger button.</summary>
-        public void ExecuteBeginLedgerHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_show_ledger}Open bussiness ledger that show stats of all owned estates").ToString());
+        public void ExecuteBeginLedgerHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_show_ledger}Open business ledger that shows stats of all owned estates").ToString());
 
         /// <summary>Hides the current tooltip.</summary>
         public void ExecuteEndHint() => MBInformationManager.HideInformations(); //InformationManager.HideInformations();
