@@ -90,6 +90,7 @@
     <string id="agricultureestate_slave_revolt_description" text="The slave at your estate in the village of {SETTLEMENT_NAME} have revolted." />
     <string id="agricultureestate_slave_revolt_button_text" text="Not Good" />
     <string id="agricultureestate_slave_revolt_party_name" text="{VILLAGE_NAME} Slave Revolt" />
+    <string id="agricultureestate_error" text="Agriculture Estate ran into an error. Details are in the game log." />
 
     <string id="agricultureestate_estate_village" text="Village" />
     <string id="agricultureestate_owned_plots" text="Owned Plots" />

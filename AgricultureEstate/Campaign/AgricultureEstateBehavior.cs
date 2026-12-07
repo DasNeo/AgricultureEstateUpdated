@@ -26,8 +26,6 @@ namespace AgricultureEstate
         /// </summary>
         public static Dictionary<Settlement, VillageLand> VillageLands = new Dictionary<Settlement, VillageLand>();
 
-        /// <summary>Production sales collected by all estates at the last daily tick. Not read anywhere.</summary>
-        public static int LastDayTotalSales;
         private readonly EstateSimulation _simulation = new EstateSimulation(() => VillageLands, new Random());
 
         public override void RegisterEvents()
@@ -45,14 +43,11 @@ namespace AgricultureEstate
             VillageLands.Clear();
         }
 
-        /// <summary>Returns the estate's current daily rent. Kept for compatibility; use <see cref="EstateIncome.CalculateRent"/>.</summary>
-        public static float CalculateGold(VillageLand land) => EstateIncome.CalculateRent(land);
-
         /// <summary>Hands prisoners to the estate when a lord enters its village; see <see cref="EstatePrisonerTransfer.OnPartyEnteredVillage"/>.</summary>
         private void OnSettlementEntered(MobileParty party, Settlement settlement, Hero hero) =>
             EstatePrisonerTransfer.OnPartyEnteredVillage(party, settlement, hero);
 
-        private void DailyTick() => LastDayTotalSales = _simulation.DailyTick();
+        private void DailyTick() => _simulation.DailyTick();
 
         private void HourlyTick()
         {
@@ -87,18 +82,7 @@ namespace AgricultureEstate
             {
                 args.optionLeaveType = TaleWorlds.CampaignSystem.GameMenus.GameMenuOption.LeaveType.Manage;
                 return true;
-            }, (args) => CreateVMLayer(), false, 1, false);
-
-        // Compatibility entry points; screen ownership belongs to Presentation.
-        public static void CreateVMLayer(VillageLand? village = null) => EstateScreenController.CreateVMLayer(village);
-        public static void DeleteVMLayer() => EstateScreenController.DeleteVMLayer();
-        public static void CreateVMLayer2() => EstateScreenController.CreateVMLayer2();
-        public static void DeleteVMLayer2() => EstateScreenController.DeleteVMLayer2();
-        public static EstateListVM? estateListVM
-        {
-            get => EstateScreenController.estateListVM;
-            set => EstateScreenController.estateListVM = value;
-        }
+            }, (args) => EstateScreenController.CreateVMLayer(), false, 1, false);
 
         /// <summary>
         /// Returns the estate for a village settlement. A village without one gets a new, empty estate

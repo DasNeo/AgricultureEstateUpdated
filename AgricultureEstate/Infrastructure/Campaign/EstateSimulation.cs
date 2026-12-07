@@ -28,7 +28,6 @@ namespace AgricultureEstate
         private readonly Func<Dictionary<Settlement, VillageLand>> _getEstates;
         private readonly Random rng;
         private Dictionary<Settlement, VillageLand> VillageLands => _getEstates();
-        private int LastDayTotalSales;
 
         /// <summary>Creates the simulation.</summary>
         /// <param name="getEstates">Returns the current estates; read on every tick because loading a save replaces the dictionary.</param>
@@ -43,14 +42,12 @@ namespace AgricultureEstate
         /// Runs the daily steps in order: prisoner escapes, income collection, slave revolts,
         /// and seizure of land in villages at war with the player.
         /// </summary>
-        /// <returns>Production sales collected from all estates today.</returns>
-        public int DailyTick()
+        public void DailyTick()
         {
             SlaveDeclineTick();
             CollectGoldTick();
             StartSlaveRebellionTick();
             RemoveInHostileTick();
-            return LastDayTotalSales;
         }
 
         /// <summary>Runs the hourly steps: prisoner production, then project progress.</summary>
@@ -163,7 +160,6 @@ namespace AgricultureEstate
         /// </summary>
         private void CollectGoldTick()
         {
-            LastDayTotalSales = 0;
             foreach (KeyValuePair<Settlement, VillageLand> villageLand1 in VillageLands)
             {
                 Village village = villageLand1.Key.Village;
@@ -171,7 +167,6 @@ namespace AgricultureEstate
                 float num1 = EstateIncome.CalculateRent(villageLand2);
                 villageLand2.LastDayIncome = villageLand2.Gold + (int)num1;
                 villageLand2.LastDaySales = villageLand2.Gold;
-                LastDayTotalSales += villageLand2.Gold;
                 villageLand2.Gold = 0;
             }
         }
@@ -234,13 +229,11 @@ namespace AgricultureEstate
                 }
                 catch (Exception ex)
                 {
-                    string diagnostic = $"[AgricultureEstate] Hourly production failed. "
+                    EstateLog.Error("Hourly production failed. "
                         + $"Village: {village?.Name} ({villageLand.Key.StringId}); "
                         + $"VillageType: {village?.VillageType}; Item: {productionItem?.StringId ?? "none"}; "
                         + $"Prisoners: {land.Prisoners?.TotalManCount}; SellToMarket: {land.SellToMarket}; "
-                        + $"SlaveProductionScale: {EstateConfiguration.SlaveProductionScale}{Environment.NewLine}{ex}";
-                    InformationManager.DisplayMessage(new InformationMessage(diagnostic));
-                    Console.WriteLine(diagnostic);
+                        + $"SlaveProductionScale: {EstateConfiguration.SlaveProductionScale}", ex);
                 }
             }
         }

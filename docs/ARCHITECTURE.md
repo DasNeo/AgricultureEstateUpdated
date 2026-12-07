@@ -30,7 +30,7 @@ AgricultureEstate (mod)         Bannerlord adapter: bootstrap, campaign, patches
 Folders are organizational only; most types live in the flat `AgricultureEstate` namespace.
 
 ### Bootstrap
-- `SubModule` — entry point named in `_Module/SubModule.xml`. Applies attribute Harmony patches on load, adds `AgricultureEstateBehavior` for campaign games, manually (re)applies the clan-finance postfix after game init, and runs deferred actions on the next application tick.
+- `SubModule` — entry point named in `_Module/SubModule.xml`. Applies attribute Harmony patches on load, adds `AgricultureEstateBehavior` for campaign games, and manually (re)applies the clan-finance postfix after game init.
 - `EstateComposition` — builds an `EstateManagement` for a `VillageLand`, wiring `VillageLandStore`, `BannerlordEstateAccount`, and prices from `EstateConfiguration`.
 
 ### Campaign
@@ -59,8 +59,8 @@ Folders are organizational only; most types live in the flat `AgricultureEstate`
 Patch targets are private/internal TaleWorlds members referenced by string; they are the most likely thing to break on a game update.
 
 ### Presentation
-- `EstateScreenController` — creates/destroys Gauntlet layers for Land Management (`LandManagementVM` + `GUI/Prefabs/LandManagement.xml`) and the estate ledger (`EstateListVM`/`EstateEntryVM` + `EstateList.xml`/`EstateTuple.xml`).
-- `LandManagementVM` — the largest class; binds UI to `EstateManagement` commands and `VillageLand` data (prisoner transfer, stockpile, toggles, tooltips).
+- `EstateScreenController` — creates/destroys Gauntlet layers (removed from the screen they were added to, view models finalized on close; errors go to `EstateLog`) for Land Management (`LandManagementVM` + `GUI/Prefabs/LandManagement.xml`) and the estate ledger (`EstateListVM`/`EstateEntryVM` + `EstateList.xml`/`EstateTuple.xml`).
+- `LandManagementVM` — the largest class; binds UI to `EstateManagement` commands and `VillageLand` data (prisoner transfer, stockpile, toggles, tooltips). After an action it raises property changes for every `[DataSourceProperty]` (`RefreshAll`) instead of rebuilding the screen. Command and hint names (`ExecuteBuyPlot`, `ExecuteBeginOutputHint`, …) are bound in `LandManagement.xml`; rename both together.
 - `Localization` — helper that fills `TextObject` variables (including the `GOLD_ICON` image tag).
 
 ### Module assets (`_Module/`)
@@ -70,4 +70,4 @@ Copied verbatim into the release ZIP: `SubModule.xml`, `settings.xml`, `GUI/` pr
 1. Player opens **Land Management** in a village → `AgricultureEstateBehavior.FindOrPreviewVillageLand` returns the estate, or an unregistered empty one that `Register` adds once the player changes it.
 2. `LandManagementVM` calls `EstateComposition.CreateManagement(land).BuyPlot(undeveloped)`.
 3. `EstateManagement` loads `EstateState`, checks availability and gold, spends via `BannerlordEstateAccount`, saves back through `VillageLandStore`.
-4. The VM refreshes bindings from `VillageLand`; the change is persisted on the next game save via `SyncData`.
+4. The VM registers the estate and refreshes bindings from `VillageLand`; the change is persisted on the next game save via `SyncData`.

@@ -7,107 +7,99 @@ using TaleWorlds.ScreenSystem;
 
 namespace AgricultureEstate
 {
-    /// <summary>Opens and closes the mod's two screens as Gauntlet layers on the current screen: Land Management (layer 1) and the estate ledger (layer 2).</summary>
+    /// <summary>
+    /// Opens and closes the mod's two screens as Gauntlet layers on the current screen: Land Management
+    /// and the estate ledger. Each layer is removed from the screen it was added to, and its view model
+    /// is finalized when it closes.
+    /// </summary>
     internal static class EstateScreenController
     {
-        private static GauntletLayer? layer;
-        private static IGauntletMovie? gauntletMovie;
-        private static GauntletMovieIdentifier? gauntletMovieIdentifier;
+        /// <summary>One open screen: its layer, the screen it sits on, its movie and view model.</summary>
+        private sealed class OpenLayer
+        {
+            public GauntletLayer Layer = null!;
+            public ScreenBase Screen = null!;
+            public GauntletMovieIdentifier Movie = null!;
+            public ViewModel ViewModel = null!;
+        }
 
-        private static LandManagementVM? landManagementVM;
-        private static GauntletLayer? layer2;
-        private static IGauntletMovie? gauntletMovie2;
-
-        private static GauntletMovieIdentifier? gauntletMovie2Identifier;
+        private static OpenLayer? _landManagement;
+        private static OpenLayer? _ledger;
 
         /// <summary>The open ledger's view model, or null while the ledger is closed.</summary>
-        public static EstateListVM? estateListVM;
+        public static EstateListVM? estateListVM => _ledger?.ViewModel as EstateListVM;
+
         /// <summary>Opens Land Management for an estate, or for the current village's estate when none is given. Does nothing if it is already open.</summary>
         public static void CreateVMLayer(VillageLand? village = null)
         {
-            village ??= AgricultureEstateBehavior.FindOrPreviewVillageLand(Settlement.CurrentSettlement);
-            village.ApplyPlotAvailabilitySettings();
+            if (_landManagement != null)
+                return;
             try
             {
-                if (layer != null)
-                    return;
-                layer = new GauntletLayer("GauntletLayer", 1000, false);
-                if (landManagementVM == null)
-                    landManagementVM = new LandManagementVM(village);
-                landManagementVM.RefreshValues();
-                gauntletMovieIdentifier = layer.LoadMovie("LandManagement", landManagementVM);
-                gauntletMovie = gauntletMovieIdentifier.Movie;
-                layer.InputRestrictions.SetInputRestrictions(true, (InputUsageMask)7);
-                ScreenManager.TopScreen.AddLayer(layer);
-                layer.IsFocusLayer = true;
-                ScreenManager.TrySetFocus(layer);
+                village ??= AgricultureEstateBehavior.FindOrPreviewVillageLand(Settlement.CurrentSettlement);
+                village.ApplyPlotAvailabilitySettings();
+                _landManagement = Open("LandManagement", new LandManagementVM(village), 1000);
             }
             catch (Exception ex)
             {
-                InformationManager.DisplayMessage(new InformationMessage(ex.ToString()));
-                Console.WriteLine(ex);
+                EstateLog.Error("Opening Land Management failed.", ex);
             }
         }
 
         /// <summary>Closes Land Management, if open.</summary>
         public static void DeleteVMLayer()
         {
-            ScreenBase topScreen = ScreenManager.TopScreen;
-            if (layer != null)
-            {
-                layer.InputRestrictions.ResetInputRestrictions();
-                layer.IsFocusLayer = false;
-                if (gauntletMovie != null)
-                    layer.ReleaseMovie(gauntletMovieIdentifier);
-                topScreen.RemoveLayer(layer);
-            }
-            layer = null;
-            gauntletMovie = null;
-            landManagementVM = null;
+            Close(_landManagement);
+            _landManagement = null;
         }
 
         /// <summary>Opens the estate ledger. Does nothing if it is already open.</summary>
         public static void CreateVMLayer2()
         {
+            if (_ledger != null)
+                return;
             try
             {
-                if (layer2 != null)
-                    return;
-                layer2 = new GauntletLayer("GauntletLayer", 1200, false);
-                if (estateListVM == null)
-                    estateListVM = new EstateListVM();
-                estateListVM.RefreshValues();
-                gauntletMovie2Identifier = layer2.LoadMovie("EstateList", estateListVM);
-                gauntletMovie2 = gauntletMovie2Identifier.Movie;
-
-                layer2.InputRestrictions.SetInputRestrictions(true, (InputUsageMask)7);
-                ScreenManager.TopScreen.AddLayer(layer2);
-                layer2.IsFocusLayer = true;
-                ScreenManager.TrySetFocus(layer2);
+                _ledger = Open("EstateList", new EstateListVM(), 1200);
             }
             catch (Exception ex)
             {
-                InformationManager.DisplayMessage(new InformationMessage(ex.ToString()));
-                Console.WriteLine(ex);
+                EstateLog.Error("Opening the estate ledger failed.", ex);
             }
         }
 
         /// <summary>Closes the estate ledger, if open.</summary>
         public static void DeleteVMLayer2()
         {
-            ScreenBase topScreen = ScreenManager.TopScreen;
-            if (layer2 != null)
-            {
-                layer2.InputRestrictions.ResetInputRestrictions();
-                layer2.IsFocusLayer = false;
-                if (gauntletMovie2 != null)
-                    layer2.ReleaseMovie(gauntletMovie2Identifier);
-                topScreen.RemoveLayer(layer2);
-            }
-            layer2 = null;
-            gauntletMovie2 = null;
-            estateListVM = null;
+            Close(_ledger);
+            _ledger = null;
         }
 
+        /// <summary>Loads <paramref name="movie"/> into a new focused layer on the top screen.</summary>
+        private static OpenLayer Open(string movie, ViewModel viewModel, int order)
+        {
+            var layer = new GauntletLayer("GauntletLayer", order, false);
+            viewModel.RefreshValues();
+            GauntletMovieIdentifier identifier = layer.LoadMovie(movie, viewModel);
+            layer.InputRestrictions.SetInputRestrictions(true, (InputUsageMask)7);
+            ScreenBase screen = ScreenManager.TopScreen;
+            screen.AddLayer(layer);
+            layer.IsFocusLayer = true;
+            ScreenManager.TrySetFocus(layer);
+            return new OpenLayer { Layer = layer, Screen = screen, Movie = identifier, ViewModel = viewModel };
+        }
+
+        /// <summary>Removes the layer from the screen it was added to and finalizes its view model.</summary>
+        private static void Close(OpenLayer? open)
+        {
+            if (open == null)
+                return;
+            open.Layer.InputRestrictions.ResetInputRestrictions();
+            open.Layer.IsFocusLayer = false;
+            ScreenManager.TryLoseFocus(open.Layer);
+            open.Layer.ReleaseMovie(open.Movie);
+            open.Screen.RemoveLayer(open.Layer);
+            open.ViewModel.OnFinalize();
+        }
     }
 }

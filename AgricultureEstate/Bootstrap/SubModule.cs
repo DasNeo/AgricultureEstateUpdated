@@ -1,12 +1,8 @@
 using HarmonyLib;
-using System;
-using System.Collections.Generic;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.Core;
-using TaleWorlds.Library;
-using TaleWorlds.MountAndBlade;
 using TaleWorlds.CampaignSystem.GameComponents;
-using System.Linq;
+using TaleWorlds.Core;
+using TaleWorlds.MountAndBlade;
 
 namespace AgricultureEstate
 {
@@ -16,17 +12,7 @@ namespace AgricultureEstate
     /// </summary>
     public class SubModule : MBSubModuleBase
     {
-        private static readonly List<Action> ActionsToExecuteNextTick = new List<Action>();
-        public static int PlotBuyPrice => EstateConfiguration.PlotBuyPrice;
-        public static int PlotSellPrice => EstateConfiguration.PlotSellPrice;
-        public static int UndevelopedPlotBuyPrice => EstateConfiguration.UndevelopedPlotBuyPrice;
-        public static int UndevelopedPlotSellPrice => EstateConfiguration.UndevelopedPlotSellPrice;
-        public static int ProjectCost => EstateConfiguration.ProjectCost;
-        public static float LandRentScale => EstateConfiguration.LandRentScale;
-        public static float SlaveProductionScale => EstateConfiguration.SlaveProductionScale;
-        private Harmony harmony = new Harmony("AgricultureEstate");
-
-        protected override void OnBeforeInitialModuleScreenSetAsRoot() => base.OnBeforeInitialModuleScreenSetAsRoot();
+        private readonly Harmony harmony = new Harmony("AgricultureEstate");
 
         /// <summary>Adds <see cref="AgricultureEstateBehavior"/> when a campaign starts or loads.</summary>
         protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
@@ -55,22 +41,6 @@ namespace AgricultureEstate
         {
             base.OnSubModuleLoad();
             harmony.PatchAll();
-        }
-
-        /// <summary>Runs <paramref name="action"/> once on the next application tick. Currently unused.</summary>
-        public static void ExecuteActionOnNextTick(Action action)
-        {
-            if (action == null)
-                return;
-            ActionsToExecuteNextTick.Add(action);
-        }
-
-        protected override void OnApplicationTick(float dt)
-        {
-            base.OnApplicationTick(dt);
-            foreach (Action action in ActionsToExecuteNextTick)
-                action();
-            ActionsToExecuteNextTick.Clear();
         }
     }
 }
