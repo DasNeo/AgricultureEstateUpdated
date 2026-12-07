@@ -309,9 +309,11 @@ namespace AgricultureEstate
 
         public void Close() => EstateScreenController.DeleteVMLayer();
 
+        private static bool IsShiftDown() => Input.IsKeyDown(InputKey.LeftShift) || Input.IsKeyDown(InputKey.RightShift);
+
         public void ManageSlaves()
         {
-            if (Input.IsKeyDown((InputKey)42) || Input.IsKeyDown((InputKey)54))
+            if (IsShiftDown())
             {
                 int num = this._village_land.OwnedPlots * 10 - this._village_land.Prisoners.TotalManCount;
                 for (CharacterObject? bandit = this.getBandit(MobileParty.MainParty); bandit != null && num > 0; --num)
@@ -425,7 +427,7 @@ namespace AgricultureEstate
 
         public void ManageStockpile()
         {
-            if (Input.IsKeyDown((InputKey)42) || Input.IsKeyDown((InputKey)54))
+            if (IsShiftDown())
             {
                 foreach (ItemRosterElement itemRosterElement in this._village_land.Stockpile)
                 {
@@ -460,6 +462,9 @@ namespace AgricultureEstate
                 EstateCommandResult.NotEnoughUndevelopedPlots => "{=agricultureestate_not_enough_undev_plots}Not enough owned undeveloped plots",
                 EstateCommandResult.MaximumPatrolLevel => "{=agricultureestate_max_patrol_upgrade}Can only be upgraded a max of 8 times",
                 EstateCommandResult.QueueFull => "{=agricultureestate_project_queue_limit}Project queue limit {QUEUE_LIMIT}\nIncrease steward skill to increase project queue limit",
+                EstateCommandResult.NoAvailablePlots => "{=agricultureestate_no_available_plots}There are no plots left to buy in this village",
+                EstateCommandResult.NoOwnedPlots => "{=agricultureestate_no_owned_plots}You do not own any plots of this kind to sell",
+                EstateCommandResult.InvalidProject => "{=agricultureestate_invalid_project}Unknown project",
                 _ => null
             };
             if (message != null)
@@ -475,7 +480,7 @@ namespace AgricultureEstate
         }
         public void Click5()
         {
-            if (Input.IsKeyDown(InputKey.LeftShift))
+            if (IsShiftDown())
             {
                 foreach (var land in AgricultureEstateBehavior.VillageLands)
                     land.Value.SellToMarket = !SellToMarket;
@@ -504,7 +509,7 @@ namespace AgricultureEstate
         {
             if (this.BuySlaves)
             {
-                if (Input.IsKeyDown((InputKey)42) || Input.IsKeyDown((InputKey)54))
+                if (IsShiftDown())
                 {
                     foreach (KeyValuePair<Settlement, VillageLand> villageLand in AgricultureEstateBehavior.VillageLands)
                         villageLand.Value.BuySlaves = false;
@@ -512,7 +517,7 @@ namespace AgricultureEstate
                 else
                     this.BuySlaves = false;
             }
-            else if (Input.IsKeyDown((InputKey)42) || Input.IsKeyDown((InputKey)54))
+            else if (IsShiftDown())
             {
                 foreach (KeyValuePair<Settlement, VillageLand> villageLand in AgricultureEstateBehavior.VillageLands)
                     villageLand.Value.BuySlaves = true;
@@ -600,10 +605,13 @@ namespace AgricultureEstate
         public void ExecuteBeginHint11() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_sell_goods_to_village}Goods produce can be set to be automatically sold to the village market.\nBe aware the the village market tend to pay less for goods than town markets\nClick to turn {STATUS}").SetTextVariable("STATUS", (this.SellToMarket ? new TextObject("{=agricultureestate_off}Off").ToString() : new TextObject("{=agricultureestate_on}On").ToString())).ToString());
 
         public void ExecuteBeginHint12() => MBInformationManager.ShowHint(
-            Localization.SetTextVariables("{=agricultureestate_hint_land_clearing}Land Clearance will convert 1 owned undeveloped plot into a normal plot\nCost: {LAND_CLEARING_COST}{GOLD_ICON}\nEach additional plot of land cleared provides a small increase to village growth rate\nTime: {PROJECT_DURATION_HOURS} hours",
+            Localization.SetTextVariables("{=agricultureestate_hint_land_clearing}Land Clearance will convert 1 owned undeveloped plot into a normal plot\nCost: {LAND_CLEARING_COST}{GOLD_ICON}\nTime: {PROJECT_DURATION_HOURS} hours",
                 new KeyValuePair<string, string?>("LAND_CLEARING_COST", (EstateEconomy.CalculateProjectCost(ProjectCost, Hero.MainHero.GetPerkValue(DefaultPerks.Steward.Contractors))).ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null),
-                new KeyValuePair<string, string?>("PROJECT_DURATION_HOURS", EstateConfiguration.ProjectDurationHours.ToString())).ToString());
+                new KeyValuePair<string, string?>("PROJECT_DURATION_HOURS", EstateConfiguration.ProjectDurationHours.ToString())).ToString()
+            + (EstateConfiguration.EnableVillageGrowth
+                ? "\n" + new TextObject("{=agricultureestate_hint_land_clearing_growth}Each cleared plot adds 0.1 hearths per day to the village's growth").ToString()
+                : ""));
 
         public void ExecuteBeginHint13() => MBInformationManager.ShowHint(
             Localization.SetTextVariables("{=agricultureestate_hint_patrol_upgrade}Increasing patrol decreases escape chance by 0.5% and revolt risk by 0.1% per level.  This Upgrade can be done a max of 8 times\nCost: {PATROL_UPGRADE_COST}{GOLD_ICON}\nTime: {PROJECT_DURATION_HOURS} hours",

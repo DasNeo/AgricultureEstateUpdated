@@ -34,6 +34,10 @@ namespace AgricultureEstate
         [SaveableField(19)]
         private bool _plot_settings_initialized;
 
+        // Not saved: production sales collected at the last daily tick. Null until the first
+        // daily tick after loading a save; readers fall back to LastDayIncome minus current rent.
+        public int? LastDaySales { get; set; }
+
         public VillageLand(Village village)
         {
             this._village = village;
@@ -173,6 +177,17 @@ namespace AgricultureEstate
         {
             get => this._last_day_income;
             set => this._last_day_income = value;
+        }
+
+        // Not saved separately: the developed-plot setting this village started from (field 17).
+        // Developed plots above it were created by Land Clearance.
+        public int StartingDevelopedPlots
+        {
+            get
+            {
+                ApplyPlotAvailabilitySettings();
+                return this._applied_plot_setting;
+            }
         }
 
         private void ApplyPlotAvailabilitySettings()

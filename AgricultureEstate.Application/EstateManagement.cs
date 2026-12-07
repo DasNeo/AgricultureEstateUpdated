@@ -38,7 +38,7 @@ namespace AgricultureEstate.Application
                 estate.AvailablePlots--;
                 estate.OwnedPlots++;
             }
-            _account.Spend(price);
+            _account.BuyLand(price);
             _store.Save(estate);
             return EstateCommandResult.Success;
         }
@@ -63,7 +63,7 @@ namespace AgricultureEstate.Application
                 estate.AvailablePlots++;
                 estate.OwnedPlots--;
             }
-            _account.Receive(undeveloped ? _prices.UndevelopedPlotSellPrice : _prices.PlotSellPrice);
+            _account.SellLand(undeveloped ? _prices.UndevelopedPlotSellPrice : _prices.PlotSellPrice);
             _store.Save(estate);
             return EstateCommandResult.Success;
         }
@@ -87,7 +87,7 @@ namespace AgricultureEstate.Application
                 estate.CurrentProject = project;
             else
                 estate.ProjectQueue.Enqueue(project);
-            _account.Spend(cost);
+            _account.PayForProject(cost);
             _store.Save(estate);
             return EstateCommandResult.Success;
         }
@@ -97,6 +97,20 @@ namespace AgricultureEstate.Application
             EstateState estate = _store.Load();
             estate.CancelCurrentProject();
             _store.Save(estate);
+        }
+
+        // Returns all owned land to the village. Land Clearance projects have no land left to clear, so they are dropped.
+        public SeizedLand SeizeLand()
+        {
+            EstateState estate = _store.Load();
+            var seized = new SeizedLand(estate.OwnedPlots, estate.OwnedUndevelopedPlots);
+            estate.AvailablePlots += estate.OwnedPlots;
+            estate.OwnedPlots = 0;
+            estate.AvailableUndevelopedPlots += estate.OwnedUndevelopedPlots;
+            estate.OwnedUndevelopedPlots = 0;
+            estate.RemoveProject(EstateProjects.LandClearance);
+            _store.Save(estate);
+            return seized;
         }
 
         public bool AdvanceProject(int durationHours)

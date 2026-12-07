@@ -1,9 +1,12 @@
+using AgricultureEstate.Application;
+using AgricultureEstate.Domain;
 using AgricultureEstate.l18n;
 using Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Party.PartyComponents;
@@ -48,27 +51,30 @@ namespace AgricultureEstate
             if (!Settings.Instance?.DestroyPlotsOnWar ?? false)
                 return;
             
-            foreach (KeyValuePair<Settlement, VillageLand> villageLand1 in VillageLands)
+            foreach (KeyValuePair<Settlement, VillageLand> entry in VillageLands)
             {
-                Village village = villageLand1.Key.Village;
-                VillageLand villageLand2 = villageLand1.Value;
-                if (village.Owner.MapFaction.IsAtWarWith(Hero.MainHero.MapFaction) && (villageLand2.OwnedPlots > 0 || villageLand2.OwnedUndevelopedPlots > 0))
-                {
-                    InformationManager.DisplayMessage(new InformationMessage(
-                        Localization.SetTextVariables("{=agricultureestate_land_lost_due_to_war}Your lands in the village of {SETTLEMENT_NAME} has been siezed due to war with {WAR_TARGET}",
-                        new KeyValuePair<string, string?>("SETTLEMENT_NAME", village.Name.ToString()),
-                        new KeyValuePair<string, string?>("WAR_TARGET", village.Owner.MapFaction.Name.ToString())).ToString()));
+                Village? village = entry.Key.Village;
+                VillageLand land = entry.Value;
+                IFaction? ownerFaction = village?.Owner?.MapFaction;
+                if (village == null || ownerFaction == null || Hero.MainHero.MapFaction == null)
+                    continue;
+                if (!ownerFaction.IsAtWarWith(Hero.MainHero.MapFaction) || (land.OwnedPlots <= 0 && land.OwnedUndevelopedPlots <= 0))
+                    continue;
 
-                    villageLand2.AvaliblePlots += villageLand2.OwnedPlots;
-                    if (Hero.MainHero.GetPerkValue(DefaultPerks.Trade.RapidDevelopment) || Hero.MainHero.GetPerkValue(DefaultPerks.Trade.InsurancePlans))
-                        Hero.MainHero.Gold += (int)(EstateConfiguration.PlotSellPrice / 1.25 * villageLand2.OwnedPlots);
-                    villageLand2.OwnedPlots = 0;
-                    villageLand2.AvalibleUndevelopedPlots += villageLand2.OwnedUndevelopedPlots;
-                    if (Hero.MainHero.GetPerkValue(DefaultPerks.Trade.RapidDevelopment) || Hero.MainHero.GetPerkValue(DefaultPerks.Trade.InsurancePlans))
-                        Hero.MainHero.Gold += (int)(EstateConfiguration.UndevelopedPlotSellPrice / 1.25 * villageLand2.OwnedUndevelopedPlots);
-                    villageLand2.OwnedUndevelopedPlots = 0;
-                    villageLand2.Prisoners = TroopRoster.CreateDummyTroopRoster();
+                InformationManager.DisplayMessage(new InformationMessage(
+                    Localization.SetTextVariables("{=agricultureestate_land_lost_due_to_war}Your lands in the village of {SETTLEMENT_NAME} has been siezed due to war with {WAR_TARGET}",
+                    new KeyValuePair<string, string?>("SETTLEMENT_NAME", village.Name.ToString()),
+                    new KeyValuePair<string, string?>("WAR_TARGET", ownerFaction.Name.ToString())).ToString()));
+
+                SeizedLand seized = EstateComposition.CreateManagement(land).SeizeLand();
+                if (Hero.MainHero.GetPerkValue(DefaultPerks.Trade.RapidDevelopment) || Hero.MainHero.GetPerkValue(DefaultPerks.Trade.InsurancePlans))
+                {
+                    int refund = EstateEconomy.CalculateWarRefund(seized.Plots, EstateConfiguration.PlotSellPrice)
+                        + EstateEconomy.CalculateWarRefund(seized.UndevelopedPlots, EstateConfiguration.UndevelopedPlotSellPrice);
+                    if (refund > 0)
+                        GiveGoldAction.ApplyBetweenCharacters(null, Hero.MainHero, refund, false);
                 }
+                land.Prisoners = TroopRoster.CreateDummyTroopRoster();
             }
         }
 
@@ -78,11 +84,14 @@ namespace AgricultureEstate
             {
                 Village village = villageLand1.Key.Village;
                 VillageLand villageLand2 = villageLand1.Value;
-                if (villageLand2.Prisoners.TotalManCount >= 20 && rng.Next(1000) <= 10.0 * (double)villageLand2.SlaveRevoltRisk)
+                if (villageLand2.Prisoners.TotalManCount >= 20 && EstateEconomy.IsChanceHit(rng.Next(1000), villageLand2.SlaveRevoltRisk))
                 {
-                    PartyTemplateObject partyTemplateObject = new PartyTemplateObject();
-                    MobileParty banditParty = BanditPartyComponent.CreateBanditParty(village.Name.ToString() + " slave revolt", Clan.BanditFactions.First<Clan>(), 
-                        SettlementHelper.FindNearestHideoutToSettlement(village.Settlement, MobileParty.NavigationType.Default), false, null, village.Settlement.Position);
+                    Hideout? hideout = SettlementHelper.FindNearestHideoutToSettlement(village.Settlement, MobileParty.NavigationType.Default);
+                    Clan? banditClan = Clan.BanditFactions.FirstOrDefault();
+                    if (hideout == null || banditClan == null)
+                        continue;
+                    MobileParty banditParty = BanditPartyComponent.CreateBanditParty(village.Name.ToString() + " slave revolt", banditClan,
+                        hideout, false, null, village.Settlement.Position);
                     banditParty.InitializeMobilePartyAroundPosition(new TroopRoster(banditParty.Party), new TroopRoster(banditParty.Party), village.Settlement.Position, 1f, 0.0f);
                     banditParty.IsVisible = true;
                     while (banditParty.MemberRoster.TotalManCount < 20 && villageLand2.Prisoners.TotalManCount > 0)
@@ -119,6 +128,7 @@ namespace AgricultureEstate
                 VillageLand villageLand2 = villageLand1.Value;
                 float num1 = EstateIncome.CalculateRent(villageLand2);
                 villageLand2.LastDayIncome = villageLand2.Gold + (int)num1;
+                villageLand2.LastDaySales = villageLand2.Gold;
                 LastDayTotalSales += villageLand2.Gold;
                 villageLand2.Gold = 0;
             }
@@ -137,15 +147,17 @@ namespace AgricultureEstate
 
         private void SlaveDecline(VillageLand land)
         {
+            if (Settings.Instance?.SlaveDeclineModifier == 0)
+                return;
+            float declineRate = land.SlaveDeclineRate();
             foreach (TroopRosterElement troopRosterElement in land.Prisoners.GetTroopRoster())
             {
+                if (troopRosterElement.Character == null)
+                    continue;
                 for (int index = 0; index < troopRosterElement.Number; ++index)
                 {
-                    if (Settings.Instance?.SlaveDeclineModifier == 0)
-                        return;
-                    if(troopRosterElement.Character != null && land.Prisoners != null)
-                        if (rng.Next(1000) < land.SlaveDeclineRate() * 10.0)
-                            land.Prisoners.AddToCounts(troopRosterElement.Character, -1, false, 0, 0, true, -1);
+                    if (EstateEconomy.IsChanceHit(rng.Next(1000), declineRate))
+                        land.Prisoners.AddToCounts(troopRosterElement.Character, -1, false, 0, 0, true, -1);
                 }
             }
         }
@@ -191,24 +203,31 @@ namespace AgricultureEstate
 
         private void Produce(int slaves, ItemObject item, float productionChance, VillageLand land)
         {
-            int num = 0;
+            int stored = 0;
             foreach (ItemRosterElement itemRosterElement in land.Stockpile)
-                num += itemRosterElement.Amount;
-            if (num > land.StorageCapacity && !land.SellToMarket)
+                stored += itemRosterElement.Amount;
+            if (stored >= land.StorageCapacity && !land.SellToMarket)
                 return;
             for (int index = 0; index < slaves; ++index)
             {
                 if ((double)productionChance > rng.Next((int)(10000.0 / EstateConfiguration.SlaveProductionScale)))
                 {
+                    int price = land.Village?.MarketData.GetPrice(item, MobileParty.MainParty, true, PartyBase.MainParty) ?? 0;
                     if (land.SellToMarket)
                     {
                         land.Village?.Settlement.ItemRoster.AddToCounts(item, 1);
-                        land.Gold += land.Village?.MarketData.GetPrice(item, MobileParty.MainParty, true, PartyBase.MainParty) ?? 0;
+                        land.Gold += price;
                     }
                     else
+                    {
+                        // Re-check per unit so one hour of production cannot overshoot the storehouse.
+                        if (stored >= land.StorageCapacity)
+                            return;
                         land.Stockpile.AddToCounts(item, 1);
+                        ++stored;
+                    }
                     if (MobileParty.MainParty != null)
-                        SkillLevelingManager.OnTradeProfitMade(MobileParty.MainParty.Party, Math.Max(1, (land.Village?.MarketData.GetPrice(item, MobileParty.MainParty, true, PartyBase.MainParty) ?? 0) / 10));
+                        SkillLevelingManager.OnTradeProfitMade(MobileParty.MainParty.Party, Math.Max(1, price / 10));
                 }
             }
         }

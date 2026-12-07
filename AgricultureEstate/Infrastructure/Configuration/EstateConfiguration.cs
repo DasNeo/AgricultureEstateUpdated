@@ -13,5 +13,6 @@ namespace AgricultureEstate
         public static bool AllowAllPrisonersAsSlaves => Settings.Instance?.AllowAllPrisonersAsSlaves ?? false;
         public static int InitialAvailablePlots => Settings.Instance?.InitialAvailablePlots ?? 10;
         public static int InitialAvailableUndevelopedPlots => Settings.Instance?.InitialAvailableUndevelopedPlots ?? 20;
+        public static bool EnableVillageGrowth => Settings.Instance?.EnableVillageGrowth ?? true;
     }
 }

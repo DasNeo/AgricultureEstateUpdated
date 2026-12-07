@@ -40,6 +40,9 @@
     <string id="agricultureestate_not_enough_gold" text="Not enough gold" />
     <string id="agricultureestate_project_queue_limit" text="Project queue limit {QUEUE_LIMIT}\nIncrease steward skill to increase project queue limit" />
     <string id="agricultureestate_not_enough_undev_plots" text="Not enough owned undeveloped plots" />
+    <string id="agricultureestate_no_available_plots" text="There are no plots left to buy in this village" />
+    <string id="agricultureestate_no_owned_plots" text="You do not own any plots of this kind to sell" />
+    <string id="agricultureestate_invalid_project" text="Unknown project" />
     <string id="agricultureestate_max_patrol_upgrade" text="Can only be upgraded a max of 8 times" />
     <string id="agricultureestate_build_queue_empty" text="Build Queue Empty" />
 
@@ -55,7 +58,8 @@
     <string id="agricultureestate_hint_sell_goods_to_village" text="Goods produce can be set to be automatically sold to the village market.\nBe aware the the village market tend to pay less for goods than town markets\nClick to turn {STATUS}" />
     <string id="agricultureestate_hint_sell_goods_to_village_quick_action" text="Hold Left Shift while clicking to change this for ALL owned Villages." />
     <!-- After "Click to turn" the translation for on/off is automaticially added -->
-    <string id="agricultureestate_hint_land_clearing" text="Land Clearance will convert 1 owned undeveloped plot into a normal plot\nCost: {LAND_CLEARING_COST}{GOLD_ICON}\nEach additional plot of land cleared provides a small increase to village growth rate\nTime: {PROJECT_DURATION_HOURS} hours" />
+    <string id="agricultureestate_hint_land_clearing" text="Land Clearance will convert 1 owned undeveloped plot into a normal plot\nCost: {LAND_CLEARING_COST}{GOLD_ICON}\nTime: {PROJECT_DURATION_HOURS} hours" />
+    <string id="agricultureestate_hint_land_clearing_growth" text="Each cleared plot adds 0.1 hearths per day to the village's growth" />
     <string id="agricultureestate_hint_patrol_upgrade" text="Increasing patrol decreases escape chance by 0.5% and revolt risk by 0.1% per level.  This Upgrade can be done a max of 8 times\nCost: {PATROL_UPGRADE_COST}{GOLD_ICON}\nTime: {PROJECT_DURATION_HOURS} hours" />
     <string id="agricultureestate_hint_storehouse_upgrade" text="Expanding Storehouse increases storage capacity by 500\nCost: {STOREHOUSE_UPGRADE_COST}{GOLD_ICON}\nTime: {PROJECT_DURATION_HOURS} hours" />
     <string id="agricultureestate_hint_abort_upgrade" text="All progress will be lost and gold cost will not be refunded" />
@@ -70,8 +74,8 @@
     <string id="agricultureestate_perk_mountedpatrols" text="Agriculture Estate : Slave escape chance reduced by 20%" />
     <string id="agricultureestate_perk_forcedlabor" text="Agriculture Estate : Allows use of non bandit prisoners for slave labor" />
     <string id="agricultureestate_perk_slavetrader" text="Agriculture Estate : Estates buy slaves at 20% reduced cost" />
-    <string id="agricultureestate_perk_insuranceplans" text="Agriculture Estate : Half of the cost of land siezed durring war is returned" />
-    <string id="agricultureestate_perk_rapiddevelopment" text="Agriculture Estate : Half of the cost of land siezed durring war is returned" />
+    <string id="agricultureestate_perk_insuranceplans" text="Agriculture Estate : Plots seized during war are refunded at 80% of their sale price. Does not stack with the other estate refund perk" />
+    <string id="agricultureestate_perk_rapiddevelopment" text="Agriculture Estate : Plots seized during war are refunded at 80% of their sale price. Does not stack with the other estate refund perk" />
     <string id="agricultureestate_perk_tradeyardforeman" text="Agriculture Estate : Estates in villages that have primary production clay, iron, cotton, or silver has 20% increased slave output" />
     <string id="agricultureestate_perk_granaryaccountant" text="Agriculture Estate : Estates in villages that have primary production grain, olives, fish, date has 20% increased slave output" />
     <string id="agricultureestate_perk_breeder" text="Agriculture Estate : Estates in villages that have primary production horses has 10% increased slave output" />
@@ -127,6 +131,10 @@
     <string id="agricultureestate_mcm_all_prisoners_hint" text="Allow non-bandit prisoners as slave labor without the Forced Labor perk. Applies to transfers and automatic purchases. Heroes remain excluded." />
     <string id="agricultureestate_hint_all_prisoners_as_slaves" text="All non-hero prisoners can be used as labor.\nCapacity for slaves determined by number of owned plots\nShift click to quick deposit" />
     <string id="agricultureestate_hint_auto_buy_all_prisoners" text="Automatically buy non-hero prisoners from any party that visits this village\nClick to turn {STATUS}" />
+    <string id="agricultureestate_mcm_village_growth" text="Estate village growth" />
+    <string id="agricultureestate_mcm_village_growth_hint" text="Affects all villages. Villages grow more slowly above 600 hearths, each plot cleared by Land Clearance adds 0.1 hearths per day, and villages above 1000 hearths reach higher hearth levels with more production and food." />
+    <string id="agricultureestate_hearth_land_clearance" text="Estate land clearance" />
+    <string id="agricultureestate_hearth_overpopulation" text="Overpopulation and land scarcity" />
 
     <string id="agricultureestate_ui_income_unused_land" text="Rent from unused owned land" />
     <string id="agricultureestate_ui_income_slave_production" text="Sales from slave production" />

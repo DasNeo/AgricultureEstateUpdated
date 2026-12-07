@@ -71,9 +71,9 @@ namespace AgricultureEstate
                 case "Last Day Income":
                     return IntCompare(x._village_land.LastDayIncome, y._village_land.LastDayIncome);
                 case "Owned Plots":
-                    return IntCompare(x._village_land.OwnedUndevelopedPlots, y._village_land.OwnedUndevelopedPlots);
-                case "Owned Undeveloped Plots":
                     return IntCompare(x._village_land.OwnedPlots, y._village_land.OwnedPlots);
+                case "Owned Undeveloped Plots":
+                    return IntCompare(x._village_land.OwnedUndevelopedPlots, y._village_land.OwnedUndevelopedPlots);
                 case "Primary Production":
                     return string.Compare((x._village_land?.Village?.VillageType.PrimaryProduction.Name ?? new TextObject("")).ToString(), (y._village_land?.Village?.VillageType.PrimaryProduction.Name ?? new TextObject("")).ToString());
                 case "Slaves":

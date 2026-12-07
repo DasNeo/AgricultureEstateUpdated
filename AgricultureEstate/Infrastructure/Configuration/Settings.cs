@@ -36,6 +36,9 @@ namespace AgricultureEstate
         [SettingPropertyInteger("{=agricultureestate_mcm_available_undeveloped_plots}Available undeveloped plots per village", 0, 1000, RequireRestart = false, Order = 12, HintText = "{=agricultureestate_mcm_available_undeveloped_plots_hint}Number of undeveloped plots per village. Changes also adjust plots available in existing estates without removing owned land.")]
         public int InitialAvailableUndevelopedPlots { get; set; } = 20;
 
+        [SettingPropertyBool("{=agricultureestate_mcm_village_growth}Estate village growth", RequireRestart = false, Order = 13, HintText = "{=agricultureestate_mcm_village_growth_hint}Affects all villages. Villages grow more slowly above 600 hearths, each plot cleared by Land Clearance adds 0.1 hearths per day, and villages above 1000 hearths reach higher hearth levels with more production and food.")]
+        public bool EnableVillageGrowth { get; set; } = true;
+
         public override string Id => "AgricultureEstate";
 
         public override string DisplayName => "Agriculture Estate";

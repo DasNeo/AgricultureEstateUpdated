@@ -30,5 +30,17 @@ namespace AgricultureEstate.Domain
             ProjectProgress = 0;
             CurrentProject = ProjectQueue.Count > 0 ? ProjectQueue.Dequeue() : EstateProjects.None;
         }
+
+        // Drops every current and queued instance of a project, keeping the rest of the queue in order.
+        public void RemoveProject(string project)
+        {
+            var remaining = new Queue<string>();
+            foreach (string queuedProject in ProjectQueue)
+                if (queuedProject != project)
+                    remaining.Enqueue(queuedProject);
+            ProjectQueue = remaining;
+            if (CurrentProject == project)
+                CancelCurrentProject();
+        }
     }
 }
