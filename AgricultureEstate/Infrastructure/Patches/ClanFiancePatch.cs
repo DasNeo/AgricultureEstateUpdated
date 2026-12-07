@@ -5,8 +5,18 @@ using TaleWorlds.Localization;
 
 namespace AgricultureEstate
 {
+    /// <summary>
+    /// Pays estate income through the player clan's daily finances, and lists it in the clan income
+    /// tooltip as rent and production sales. Applied by hand in
+    /// <see cref="SubModule.OnAfterGameInitializationFinished"/>, not by attribute.
+    /// (The misspelled name is kept as it is.)
+    /// </summary>
     class ClanFiancePatch
     {
+        /// <summary>
+        /// Postfix on <c>DefaultClanFinanceModel.CalculateClanIncomeInternal</c>: adds today's rent
+        /// and the last day's production sales of all estates to the player clan's income.
+        /// </summary>
         private static void Postfix(Clan clan, ref ExplainedNumber goldChange, bool applyWithdrawals = false, bool includeDetails = false)
         {
             if (clan == Hero.MainHero.Clan)

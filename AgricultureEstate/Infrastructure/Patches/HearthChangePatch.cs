@@ -7,15 +7,22 @@ using TaleWorlds.Localization;
 
 namespace AgricultureEstate
 {
-    // Optional "Estate village growth" setting. The game uses this one method both for the
-    // daily hearth change (Village.HearthChange) and for its tooltip (HearthChangeExplanation),
-    // so the value and the explanation always agree.
+    /// <summary>
+    /// "Estate village growth" setting: adds the Land Clearance bonus and the overpopulation penalty to
+    /// a village's daily hearth change. The game uses this one method both for the daily change
+    /// (<c>Village.HearthChange</c>) and for its tooltip (<c>Village.HearthChangeExplanation</c>),
+    /// so the value and the explanation always agree. Has no effect if another mod replaces the model.
+    /// </summary>
     [HarmonyPatch(typeof(DefaultSettlementProsperityModel), nameof(DefaultSettlementProsperityModel.CalculateHearthChange))]
     class HearthChangePatch
     {
         private static readonly TextObject LandClearanceText = new TextObject("{=agricultureestate_hearth_land_clearance}Estate land clearance");
         private static readonly TextObject OverpopulationText = new TextObject("{=agricultureestate_hearth_overpopulation}Overpopulation and land scarcity");
 
+        /// <summary>
+        /// Postfix on <c>DefaultSettlementProsperityModel.CalculateHearthChange</c>. Only for villages in
+        /// their normal state, and only while the setting is on.
+        /// </summary>
         private static void Postfix(Village village, ref ExplainedNumber __result)
         {
             if (!EstateConfiguration.EnableVillageGrowth || village?.Settlement == null

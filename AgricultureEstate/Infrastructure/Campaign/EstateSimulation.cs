@@ -19,6 +19,10 @@ using TaleWorlds.ObjectSystem;
 
 namespace AgricultureEstate
 {
+    /// <summary>
+    /// Runs the estates over campaign time: hourly production and project progress; daily
+    /// prisoner escapes, income collection, slave revolts and war seizure.
+    /// </summary>
     internal sealed class EstateSimulation
     {
         private readonly Func<Dictionary<Settlement, VillageLand>> _getEstates;
@@ -26,11 +30,20 @@ namespace AgricultureEstate
         private Dictionary<Settlement, VillageLand> VillageLands => _getEstates();
         private int LastDayTotalSales;
 
+        /// <summary>Creates the simulation.</summary>
+        /// <param name="getEstates">Returns the current estates; read on every tick because loading a save replaces the dictionary.</param>
+        /// <param name="random">Source of all random rolls.</param>
         public EstateSimulation(Func<Dictionary<Settlement, VillageLand>> getEstates, Random random)
         {
             _getEstates = getEstates;
             rng = random;
         }
+
+        /// <summary>
+        /// Runs the daily steps in order: prisoner escapes, income collection, slave revolts,
+        /// and seizure of land in villages at war with the player.
+        /// </summary>
+        /// <returns>Production sales collected from all estates today.</returns>
         public int DailyTick()
         {
             SlaveDeclineTick();
@@ -40,12 +53,17 @@ namespace AgricultureEstate
             return LastDayTotalSales;
         }
 
+        /// <summary>Runs the hourly steps: prisoner production, then project progress.</summary>
         public void HourlyTick()
         {
             ProductionTick();
             ProjectProgressTick();
         }
 
+        /// <summary>
+        /// If "destroy plots on war" is on, seizes all land in villages whose owner is at war with the
+        /// player, refunds it with Insurance Plans / Rapid Development, and frees the estate's prisoners.
+        /// </summary>
         private void RemoveInHostileTick()
         {
             if (!Settings.Instance?.DestroyPlotsOnWar ?? false)
@@ -78,6 +96,10 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>
+        /// For estates with 20+ prisoners, rolls the revolt risk; on a hit, up to 20 prisoners become
+        /// a bandit party that raids the village, and the player is told.
+        /// </summary>
         private void StartSlaveRebellionTick()
         {
             foreach (KeyValuePair<Settlement, VillageLand> villageLand1 in VillageLands)
@@ -110,6 +132,10 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>
+        /// Advances every estate's project by one hour; a finished Land Clearance adds 30 hearths
+        /// with the Foreman perk.
+        /// </summary>
         private void ProjectProgressTick()
         {
             foreach (var entry in VillageLands)
@@ -119,6 +145,10 @@ namespace AgricultureEstate
                     entry.Key.Village.Hearth += 30f;
             }
         }
+        /// <summary>
+        /// Records each estate's income for the day (production sales plus rent) and resets its
+        /// sales counter. The money itself is paid through the clan income (<see cref="ClanFiancePatch"/>).
+        /// </summary>
         private void CollectGoldTick()
         {
             LastDayTotalSales = 0;
@@ -134,6 +164,7 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>Applies daily prisoner escapes to estates in villages that are not raided or looted.</summary>
         private void SlaveDeclineTick()
         {
             foreach (KeyValuePair<Settlement, VillageLand> villageLand in VillageLands)
@@ -145,6 +176,7 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>Rolls each prisoner's escape chance once and removes those who escape.</summary>
         private void SlaveDecline(VillageLand land)
         {
             if (Settings.Instance?.SlaveDeclineModifier == 0)
@@ -162,6 +194,11 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>
+        /// Has prisoners produce each of the village's goods for one hour, with the Granary Accountant,
+        /// Tradeyard Foreman and Breeder perk bonuses. Pauses while the village is raided or looted.
+        /// Errors are reported in-game per village instead of stopping the tick.
+        /// </summary>
         private void ProductionTick()
         {
             foreach (KeyValuePair<Settlement, VillageLand> villageLand in VillageLands)
@@ -201,6 +238,15 @@ namespace AgricultureEstate
             }
         }
 
+        /// <summary>
+        /// Rolls one unit of <paramref name="item"/> per prisoner. Produced goods go to the village
+        /// market (adding their price to the estate's sales) or to the stockpile until it is full.
+        /// Each unit gives the player Trade experience.
+        /// </summary>
+        /// <param name="slaves">Prisoners working the estate.</param>
+        /// <param name="item">The good to produce.</param>
+        /// <param name="productionChance">Chance per prisoner, out of 10000 divided by the production scale setting.</param>
+        /// <param name="land">The estate producing.</param>
         private void Produce(int slaves, ItemObject item, float productionChance, VillageLand land)
         {
             int stored = 0;

@@ -6,8 +6,15 @@ using TaleWorlds.Localization;
 
 namespace AgricultureEstate
 {
+    /// <summary>
+    /// Appends the mod's estate effects to the in-game descriptions of the perks it uses.
+    /// </summary>
     internal static class PerkDescriptionRegistrar
     {
+        /// <summary>
+        /// Adds the estate text to each affected perk. Called once per campaign; perks are
+        /// recreated for every campaign, so the text is not added twice.
+        /// </summary>
         public static void Register()
         {
             AddPerkDescription(DefaultPerks.Riding.MountedPatrols, new TextObject("{=agricultureestate_perk_mountedpatrols}Agriculture Estate : Slave escape chance reduced by 20%").ToString());

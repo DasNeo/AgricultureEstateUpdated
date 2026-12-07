@@ -1,5 +1,9 @@
 namespace AgricultureEstate
 {
+    /// <summary>
+    /// Current values of the <see cref="Settings"/>, falling back to the same defaults when MCM
+    /// settings are not available. Read on every use, so changes in MCM apply immediately.
+    /// </summary>
     internal static class EstateConfiguration
     {
         public static int PlotBuyPrice => Settings.Instance?.PlotBuyPrice ?? 800;

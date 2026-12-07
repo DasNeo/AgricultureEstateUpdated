@@ -4,6 +4,11 @@ using MCM.Abstractions.Base.Global;
 
 namespace AgricultureEstate
 {
+    /// <summary>
+    /// The mod's MCM settings ("Agriculture Estate" in Mod Options), stored as JSON by MCM.
+    /// Each property's attribute holds its in-game label and hint. Read them through
+    /// <see cref="EstateConfiguration"/>, which supplies defaults when MCM is not loaded.
+    /// </summary>
     public class Settings : AttributeGlobalSettings<Settings>
     {
 
