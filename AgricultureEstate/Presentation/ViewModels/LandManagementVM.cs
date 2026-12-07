@@ -32,18 +32,10 @@ namespace AgricultureEstate
         private string? _settlementImageID;
         private VillageLand _village_land;
 
-        /// <summary>Creates the screen for one estate, repairing missing rosters, village or storage left by old saves.</summary>
+        /// <summary>Creates the screen for one estate. Old saves are repaired when they load (<see cref="VillageLand.RepairAfterLoad"/>).</summary>
         public LandManagementVM(VillageLand villageLand)
         {
             this._village_land = villageLand;
-            if (Equals(this._village_land.Prisoners, null))
-                this._village_land.Prisoners = TroopRoster.CreateDummyTroopRoster();
-            if (this._village_land.Stockpile == null)
-                this._village_land.Stockpile = new ItemRoster();
-            if (this._village_land.Village == null)
-                this._village_land.Village = Settlement.CurrentSettlement.Village;
-            if (this._village_land.StorageCapacity < 500)
-                this._village_land.StorageCapacity = 500;
             this.setVillageIcon();
         }
 
@@ -482,6 +474,7 @@ namespace AgricultureEstate
             }
             if (result == EstateCommandResult.Success)
             {
+                AgricultureEstateBehavior.Register(_village_land);
                 EstateScreenController.DeleteVMLayer();
                 EstateScreenController.CreateVMLayer(_village_land);
             }
@@ -496,6 +489,7 @@ namespace AgricultureEstate
             }
             else
                 SellToMarket = !SellToMarket;
+            AgricultureEstateBehavior.Register(_village_land);
             EstateScreenController.DeleteVMLayer();
             EstateScreenController.CreateVMLayer(_village_land);
         }
@@ -539,6 +533,7 @@ namespace AgricultureEstate
             }
             else
                 this.BuySlaves = true;
+            AgricultureEstateBehavior.Register(_village_land);
             EstateScreenController.DeleteVMLayer();
             EstateScreenController.CreateVMLayer(_village_land);
         }

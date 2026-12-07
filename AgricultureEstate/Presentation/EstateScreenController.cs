@@ -25,8 +25,8 @@ namespace AgricultureEstate
         /// <summary>Opens Land Management for an estate, or for the current village's estate when none is given. Does nothing if it is already open.</summary>
         public static void CreateVMLayer(VillageLand? village = null)
         {
-            if (village is null)
-                village = AgricultureEstateBehavior.GetVillageLand(Settlement.CurrentSettlement);
+            village ??= AgricultureEstateBehavior.FindOrPreviewVillageLand(Settlement.CurrentSettlement);
+            village.ApplyPlotAvailabilitySettings();
             try
             {
                 if (layer != null)

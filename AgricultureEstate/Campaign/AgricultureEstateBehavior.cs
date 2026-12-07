@@ -1,6 +1,7 @@
 using AgricultureEstate.l18n;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
@@ -56,6 +57,8 @@ namespace AgricultureEstate
         private void HourlyTick()
         {
             RefreshVillageIconsOnGrowthToggle();
+            foreach (VillageLand land in VillageLands.Values)
+                land.ApplyPlotAvailabilitySettings();
             _simulation.HourlyTick();
         }
 
@@ -98,33 +101,43 @@ namespace AgricultureEstate
         }
 
         /// <summary>
-        /// Returns the estate for a village settlement, creating and registering an empty one
-        /// on first use.
+        /// Returns the estate for a village settlement. A village without one gets a new, empty estate
+        /// that is not registered: it is neither simulated nor saved until <see cref="Register"/> is called,
+        /// so merely opening Land Management leaves nothing behind.
         /// </summary>
-        public static VillageLand GetVillageLand(Settlement settlement)
+        public static VillageLand FindOrPreviewVillageLand(Settlement settlement) =>
+            VillageLands.TryGetValue(settlement, out VillageLand land) ? land : new VillageLand(settlement.Village);
+
+        /// <summary>Registers an estate from <see cref="FindOrPreviewVillageLand"/> once the player changes it. Does nothing if it is registered.</summary>
+        public static void Register(VillageLand land)
         {
-            VillageLand villageLand1;
-            if (VillageLands.TryGetValue(settlement, out villageLand1))
-                return villageLand1;
-            VillageLand villageLand2 = new VillageLand(settlement.Village);
-            VillageLands.Add(settlement, villageLand2);
-            return villageLand2;
+            Settlement? settlement = land.Village?.Settlement;
+            if (settlement != null && !VillageLands.ContainsKey(settlement))
+                VillageLands.Add(settlement, land);
         }
 
         /// <summary>
-        /// Saves or loads <see cref="VillageLands"/> under <c>"_village_land"</c>, then drops estates
-        /// whose village no longer has an owner.
+        /// Saves or loads <see cref="VillageLands"/> under <c>"_village_land"</c>. Saving leaves out
+        /// untouched estates; loading repairs each estate (<see cref="VillageLand.RepairAfterLoad"/>).
+        /// Both drop estates whose village no longer has an owner.
         /// </summary>
         public override void SyncData(IDataStore dataStore)
         {
+            if (dataStore.IsSaving)
+                VillageLands = VillageLands.Where(pair => pair.Value != null && !pair.Value.IsUntouched)
+                    .ToDictionary(pair => pair.Key, pair => pair.Value);
+
             if (!dataStore.SyncData<Dictionary<Settlement, VillageLand>>("_village_land", ref VillageLands))
                 VillageLands.Clear();
 
             Dictionary<Settlement, VillageLand> newVillageLands = new Dictionary<Settlement, VillageLand>();
-            
             foreach (var vil in VillageLands)
             {
-                if (!(vil.Value?.Village?.Owner is null))
+                if (vil.Key == null || vil.Value == null)
+                    continue;
+                if (dataStore.IsLoading)
+                    vil.Value.RepairAfterLoad(vil.Key);
+                if (!(vil.Value.Village?.Owner is null))
                     newVillageLands.Add(vil.Key, vil.Value);
             }
             VillageLands = newVillageLands;

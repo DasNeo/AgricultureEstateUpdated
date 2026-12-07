@@ -34,7 +34,7 @@ Folders are organizational only; most types live in the flat `AgricultureEstate`
 - `EstateComposition` — builds an `EstateManagement` for a `VillageLand`, wiring `VillageLandStore`, `BannerlordEstateAccount`, and prices from `EstateConfiguration`.
 
 ### Campaign
-- `AgricultureEstateBehavior` — owns the static `VillageLands` dictionary (`Settlement → VillageLand`), registers campaign events, adds the village **Land Management** menu option, passes village entries to `EstatePrisonerTransfer`, redraws village map icons when **Estate village growth** is toggled, and persists state via `SyncData` (key `"_village_land"`, dropping entries whose village has no owner).
+- `AgricultureEstateBehavior` — owns the static `VillageLands` dictionary (`Settlement → VillageLand`), registers campaign events, adds the village **Land Management** menu option, passes village entries to `EstatePrisonerTransfer`, redraws village map icons when **Estate village growth** is toggled, and persists state via `SyncData` (key `"_village_land"`, dropping entries whose village has no owner; saving skips untouched estates, loading runs `VillageLand.RepairAfterLoad`). Every hour it applies plot-availability setting changes to all estates.
 - `Infrastructure/Campaign/EstateSimulation` — daily tick: prisoner decline, income collection, revolts/escapes, removing land in hostile territory (`DestroyPlotsOnWar`); hourly tick: project progress and production.
 - `EstateIncome` — rent calculation used by the simulation, the ledger, and the clan finance patch.
 - `EstatePrisonerTransfer` — which prisoners may work an estate and how they move in: free hand-off from clan lords entering the village, purchases from other lords there and in `SellPrisonersPatch`. Unit-tested via `PrisonerSaleGameDoubles`.
@@ -67,7 +67,7 @@ Patch targets are private/internal TaleWorlds members referenced by string; they
 Copied verbatim into the release ZIP: `SubModule.xml`, `settings.xml`, `GUI/` prefabs and sprite data, `ModuleData/Languages/` strings (English + JP), and the sprite `RuntimeDataCache`. See `docs/BUILDING.md` for sprite rules.
 
 ## Data flow example: buying a plot
-1. Player opens **Land Management** in a village → `AgricultureEstateBehavior.GetVillageLand` creates/returns the `VillageLand`.
+1. Player opens **Land Management** in a village → `AgricultureEstateBehavior.FindOrPreviewVillageLand` returns the estate, or an unregistered empty one that `Register` adds once the player changes it.
 2. `LandManagementVM` calls `EstateComposition.CreateManagement(land).BuyPlot(undeveloped)`.
 3. `EstateManagement` loads `EstateState`, checks availability and gold, spends via `BannerlordEstateAccount`, saves back through `VillageLandStore`.
 4. The VM refreshes bindings from `VillageLand`; the change is persisted on the next game save via `SyncData`.
