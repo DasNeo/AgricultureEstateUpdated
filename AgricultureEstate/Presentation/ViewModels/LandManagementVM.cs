@@ -228,17 +228,7 @@ namespace AgricultureEstate
             }
         }
         [DataSourceProperty]
-        public string SlaveCapacityString
-        {
-            get
-            {
-                int num = this._village_land.Prisoners.TotalManCount;
-                string str1 = num.ToString();
-                num = 10 * this.OwnedPlots;
-                string str2 = num.ToString();
-                return str1 + "/" + str2;
-            }
-        }
+        public string SlaveCapacityString => $"{_village_land.Prisoners.TotalManCount}/{10 * OwnedPlots}";
         [DataSourceProperty]
         public float RevoltRisk => this._village_land.SlaveRevoltRisk;
         [DataSourceProperty]
@@ -248,18 +238,11 @@ namespace AgricultureEstate
         [DataSourceProperty]
         public string SlaveDeclineString => this.SlaveDecline.ToString("0.0") + "%";
         [DataSourceProperty]
-        public string LandUsageString => string.Format("{0:0.0}", (float)(this._village_land.OwnedPlots == 0 ? 0.0 : (double)Math.Max(0.0f, 100 * this._village_land.Prisoners.TotalManCount / (10f * _village_land.OwnedPlots)))) + "%";
+        public string LandUsageString => string.Format("{0:0.0}", _village_land.OwnedPlots == 0
+            ? 0f
+            : 100f * _village_land.Prisoners.TotalManCount / (10f * _village_land.OwnedPlots)) + "%";
         [DataSourceProperty]
-        public string StockpileCapacityString
-        {
-            get
-            {
-                int num = 0;
-                foreach (ItemRosterElement itemRosterElement in this._village_land.Stockpile)
-                    num += itemRosterElement.Amount;
-                return num.ToString() + "/" + this._village_land.StorageCapacity.ToString();
-            }
-        }
+        public string StockpileCapacityString => $"{EstateOutput.CountStored(_village_land)}/{_village_land.StorageCapacity}";
         [DataSourceProperty]
         public string AvaliblePlotsString => this.AvaliblePlots.ToString();
         [DataSourceProperty]
@@ -603,7 +586,7 @@ namespace AgricultureEstate
                 {
                     int prisoners = _village_land.Prisoners.TotalManCount;
                     float multiplier = EstateOutput.CalculateMultiplier(_village_land.Village);
-                    foreach ((ItemObject, float) production in (IEnumerable<(ItemObject, float)>)_village_land.Village.VillageType.Productions)
+                    foreach ((ItemObject, float) production in _village_land.Village.VillageType.Productions)
                     {
                         if (production.Item2 <= 0f)
                             continue;

@@ -108,11 +108,11 @@ namespace AgricultureEstate
         /// </summary>
         private void StartSlaveRebellionTick()
         {
-            foreach (KeyValuePair<Settlement, VillageLand> villageLand1 in VillageLands)
+            foreach (KeyValuePair<Settlement, VillageLand> pair in VillageLands)
             {
-                Village village = villageLand1.Key.Village;
-                VillageLand villageLand2 = villageLand1.Value;
-                if (villageLand2.Prisoners.TotalManCount >= 20 && EstateEconomy.IsChanceHit(rng.Next(1000), villageLand2.SlaveRevoltRisk))
+                Village village = pair.Key.Village;
+                VillageLand land = pair.Value;
+                if (land.Prisoners.TotalManCount >= 20 && EstateEconomy.IsChanceHit(rng.Next(1000), land.SlaveRevoltRisk))
                 {
                     Hideout? hideout = SettlementHelper.FindNearestHideoutToSettlement(village.Settlement, MobileParty.NavigationType.Default);
                     Clan? banditClan = hideout == null ? null : FindRevoltBanditClan(hideout);
@@ -125,10 +125,10 @@ namespace AgricultureEstate
                         .SetTextVariable("VILLAGE_NAME", village.Name));
                     banditParty.InitializeMobilePartyAroundPosition(new TroopRoster(banditParty.Party), new TroopRoster(banditParty.Party), village.Settlement.Position, 1f, 0.0f);
                     banditParty.IsVisible = true;
-                    while (banditParty.MemberRoster.TotalManCount < 20 && villageLand2.Prisoners.TotalManCount > 0)
+                    while (banditParty.MemberRoster.TotalManCount < 20 && land.Prisoners.TotalManCount > 0)
                     {
-                        CharacterObject character = TaleWorlds.Core.Extensions.GetRandomElement<TroopRosterElement>(villageLand2.Prisoners.GetTroopRoster()).Character;
-                        villageLand2.Prisoners.AddToCounts(character, -1, false, 0, 0, true, -1);
+                        CharacterObject character = TaleWorlds.Core.Extensions.GetRandomElement<TroopRosterElement>(land.Prisoners.GetTroopRoster()).Character;
+                        land.Prisoners.AddToCounts(character, -1, false, 0, 0, true, -1);
                         banditParty.MemberRoster.AddToCounts(character, 1, false, 0, 0, true, -1);
                     }
                     InformationManager.ShowInquiry(new InquiryData(new TextObject("{=agricultureestate_slave_revolt_title}Slave Revolt").ToString(),
@@ -160,14 +160,13 @@ namespace AgricultureEstate
         /// </summary>
         private void CollectGoldTick()
         {
-            foreach (KeyValuePair<Settlement, VillageLand> villageLand1 in VillageLands)
+            foreach (KeyValuePair<Settlement, VillageLand> pair in VillageLands)
             {
-                Village village = villageLand1.Key.Village;
-                VillageLand villageLand2 = villageLand1.Value;
-                float num1 = EstateIncome.CalculateRent(villageLand2);
-                villageLand2.LastDayIncome = villageLand2.Gold + (int)num1;
-                villageLand2.LastDaySales = villageLand2.Gold;
-                villageLand2.Gold = 0;
+                VillageLand land = pair.Value;
+                float rent = EstateIncome.CalculateRent(land);
+                land.LastDayIncome = land.Gold + (int)rent;
+                land.LastDaySales = land.Gold;
+                land.Gold = 0;
             }
         }
 
@@ -220,7 +219,7 @@ namespace AgricultureEstate
                     if (EstateProduction.IsProducing(land.Prisoners.TotalManCount, raidedOrLooted, EstateOutput.CountStored(land), land.StorageCapacity, land.SellToMarket))
                     {
                         float multiplier = EstateOutput.CalculateMultiplier(village);
-                        foreach ((ItemObject, float) production in (IEnumerable<(ItemObject, float)>)village.VillageType.Productions)
+                        foreach ((ItemObject, float) production in village.VillageType.Productions)
                         {
                             productionItem = production.Item1;
                             Produce(land.Prisoners.TotalManCount, production.Item1, EstateProduction.CalculateHourlyChance(production.Item2, multiplier), land);
@@ -254,7 +253,7 @@ namespace AgricultureEstate
                 return;
             for (int index = 0; index < slaves; ++index)
             {
-                if ((double)productionChance > rng.Next((int)(10000.0 / EstateConfiguration.SlaveProductionScale)))
+                if (productionChance > rng.Next((int)(10000.0 / EstateConfiguration.SlaveProductionScale)))
                 {
                     int price = land.Village?.MarketData.GetPrice(item, MobileParty.MainParty, true, PartyBase.MainParty) ?? 0;
                     if (land.SellToMarket)

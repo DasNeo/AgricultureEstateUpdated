@@ -38,11 +38,7 @@ namespace AgricultureEstate
             {
                 if (this._is_title)
                     return new TextObject("{=agricultureestate_slaves}Slaves").ToString();
-                int num = this._village_land?.Prisoners.TotalManCount ?? 0;
-                string str1 = num.ToString();
-                num = (this._village_land?.OwnedPlots ?? 0) * 10;
-                string str2 = num.ToString();
-                return str1 + "/" + str2;
+                return $"{_village_land?.Prisoners.TotalManCount ?? 0}/{(_village_land?.OwnedPlots ?? 0) * 10}";
             }
         }
 
@@ -53,13 +49,7 @@ namespace AgricultureEstate
             {
                 if (this._is_title)
                     return new TextObject("{=agricultureestate_stockpile}Stockpile").ToString();
-                int num = 0;
-                if (_village_land is not null)
-                {
-                    foreach (ItemRosterElement itemRosterElement in _village_land.Stockpile)
-                        num += itemRosterElement.Amount;
-                }
-                return num.ToString() + "/" + this._village_land?.StorageCapacity.ToString();
+                return _village_land is null ? "" : $"{EstateOutput.CountStored(_village_land)}/{_village_land.StorageCapacity}";
             }
         }
 

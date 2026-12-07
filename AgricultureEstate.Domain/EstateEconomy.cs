@@ -29,8 +29,8 @@ namespace AgricultureEstate.Domain
         {
             if (ownedPlots <= 0 || isLooted)
                 return 0f;
-            float unusedFraction = Math.Max(0f, (float)((10.0 * ownedPlots - prisonerCount) / (10.0 * ownedPlots)));
-            return (float)(tradeTax * (double)unusedFraction / 100.0) * ownedPlots * rentScale;
+            float unusedFraction = Math.Max(0f, (10f * ownedPlots - prisonerCount) / (10f * ownedPlots));
+            return tradeTax * unusedFraction / 100f * ownedPlots * rentScale;
         }
 
         /// <summary>
@@ -41,7 +41,7 @@ namespace AgricultureEstate.Domain
         /// <param name="mountedPatrols">Whether the player has the Riding Mounted Patrols perk.</param>
         /// <param name="modifier">Decline multiplier from the mod settings; 0 disables decline.</param>
         public static float CalculateDecline(int patrolLevel, bool mountedPatrols, float modifier) =>
-            (float)((5.0 - 0.5 * patrolLevel) * (mountedPatrols ? 0.800000011920929 : 1.0)) * modifier;
+            (5f - 0.5f * patrolLevel) * (mountedPatrols ? 0.8f : 1f) * modifier;
 
         /// <summary>
         /// Returns the gold refunded by Insurance Plans / Rapid Development for plots seized in war:
@@ -69,7 +69,7 @@ namespace AgricultureEstate.Domain
         /// <param name="militia">The village's militia.</param>
         /// <param name="patrolLevel">Completed Increase Patrols upgrades (0-8).</param>
         public static float CalculateRevoltRisk(int prisonerCount, float militia, int patrolLevel) =>
-            prisonerCount < 5.0 * militia ? 0f :
-                (10.0 * militia < prisonerCount ? 3f : 1f) * (float)(1.0 - 0.10000000149011612 * patrolLevel);
+            prisonerCount < 5f * militia ? 0f :
+                (10f * militia < prisonerCount ? 3f : 1f) * (1f - 0.1f * patrolLevel);
     }
 }

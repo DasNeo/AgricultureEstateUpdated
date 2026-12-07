@@ -86,21 +86,12 @@ namespace AgricultureEstate
                 case "Slaves":
                     return IntCompare(x._village_land.Prisoners.TotalManCount, y._village_land.Prisoners.TotalManCount);
                 case "Stockpile":
-                    return IntCompare(getCount(x._village_land.Stockpile), getCount(y._village_land.Stockpile));
+                    return IntCompare(EstateOutput.CountStored(x._village_land), EstateOutput.CountStored(y._village_land));
                 case "Village Name":
                     return string.Compare(x._village_land?.Village?.Name.ToString(), y._village_land?.Village?.Name.ToString());
                 default:
                     return 0;
             }
-        }
-
-        /// <summary>Returns the total number of goods in a roster.</summary>
-        private static int getCount(ItemRoster items)
-        {
-            int count = 0;
-            foreach (ItemRosterElement itemRosterElement in items)
-                count += itemRosterElement.Amount;
-            return count;
         }
 
         /// <summary>Compares two numbers so that the larger one comes first.</summary>

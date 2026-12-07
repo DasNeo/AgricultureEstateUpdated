@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
 using TaleWorlds.CampaignSystem.Roster;
@@ -279,13 +280,7 @@ namespace AgricultureEstate
         /// <summary>Returns the queued projects' display names, translated, in queue order.</summary>
         public TextObject[] GetProjectQueueArrayL18N()
         {
-            string[] strArray = this._project_queue.ToArray();
-            TextObject[] TOArray = new TextObject[strArray.Length];
-            for (int i = 0; i < strArray.Length; i++)
-            {
-                TOArray[i] = new TextObject(this.ProjectName2L18N(strArray[i]));
-            }
-            return TOArray;
+            return this._project_queue.Select(project => new TextObject(this.ProjectName2L18N(project))).ToArray();
         }
         /// <summary>
         /// Returns the localization string (<c>{=id}Fallback</c>) for a saved project identifier,
