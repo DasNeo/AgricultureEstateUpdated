@@ -42,7 +42,7 @@ try {
     Assert-Throws { & $resolver -ConfigPath (New-Config '{"files":{"1.3.15":{"file_id":0}}}') -Package '1.3.15.1' } 'Invalid file IDs should be rejected.'
     Assert-Throws { & $resolver -ConfigPath (New-Config '{"files":{"1.3.15":{"file_id":1,"category":"main; x"}}}') -Package '1.3.15.1' } 'Invalid categories should be rejected.'
     Assert-Throws { & $resolver -ConfigPath (New-Config '{"files":{"1.3.15":{"file_id":1,"update_mod_version":"yes"}}}') -Package '1.3.15.1' } 'Non-boolean update_mod_version should be rejected.'
-    Assert-True ($null -eq (& $resolver -ConfigPath (Join-Path $root '.github/nexus-files.json') -Package '1.4.8.119303').file_id) 'The committed mapping should parse.'
+    Assert-True ($null -eq (& $resolver -ConfigPath (Join-Path $root '.github/nexus-files.json') -Package '1.0.0.1').file_id) 'The committed mapping should parse.'
 
     # --- Get-NexusUpload ---
     $env:GH_REPO = 'owner/mod'
