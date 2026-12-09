@@ -1,6 +1,6 @@
 # Playbook: fixing a Bannerlord version-update PR
 
-Use this when working on a PR from the **Prepare Bannerlord update PR** workflow (branch `codex/bannerlord-<version>-<run>-<attempt>`). Those PRs only change `BannerlordVersion.props`; any compile errors are API changes you fix by hand on the same branch.
+Use this when working on a PR from the **1. Create version PR** workflow (branch `codex/bannerlord-<version>-<run>-<attempt>`). Those PRs only change `BannerlordVersion.props`; any compile errors are API changes you fix by hand on the same branch.
 
 ## Ground rules
 - Stay on the generated branch; never rename it. The preview/release workflows require the `codex/bannerlord-` prefix.

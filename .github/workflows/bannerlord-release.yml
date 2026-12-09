@@ -1,4 +1,4 @@
-name: Release merged Bannerlord update
+name: 4. Release merged version PR
 
 on:
   pull_request:

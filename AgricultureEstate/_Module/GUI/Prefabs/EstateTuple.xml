@@ -1,86 +1,95 @@
 <Prefab>
-  <Constants>
-	  <Constant Name="Kingdom.Item.Tuple.Height" BrushLayer="Default" BrushName="Kingdom.Item.Tuple" BrushValueType="Height" />
-
-	  <Constant Name="Kingdom.Clans.Sort.1.Width.WithMarginRight" Additive="-32" Value="!Kingdom.Clans.Sort.1.Width" />
-
-	  <Constant Name="Banner.Width" BrushLayer="Default" BrushName="Flat.Tuple.Banner.Small" BrushValueType="Width" />
-	  <Constant Name="Banner.Height" BrushLayer="Default" BrushName="Flat.Tuple.Banner.Small" BrushValueType="Height" />
-	  <Constant Name="Cell.Width" Value="200" />
-	  <Constant Name="Banner.Width.Scaled" MultiplyResult="0.43" Value="!Banner.Width" />
-	  <Constant Name="Banner.Height.Scaled" MultiplyResult="0.43" Value="!Banner.Height"/>
-  </Constants>
+  <!--
+    One estate in the ledger (EstateEntryVM). Clicking it opens the estate's Land Management.
+    Column widths (400, 140, 190, 190, 180, 254) must match the headings in EstateList.xml.
+    Bar fill widths come from EstateEntryVM: 148 for the capacity bars, 188 for the project bar.
+  -->
   <Window>
-	  <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="!Kingdom.Item.Tuple.Height" Brush="Kingdom.Item.Tuple" Command.Click="Click">
+    <ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="84" MarginBottom="6" Command.Click="ExecuteOpen" UpdateChildrenStates="true">
       <Children>
-
-        <ListPanel DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent">
+        <Widget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="BlankWhiteSquare_9" Color="#1E1913E8" />
+        <ListPanel DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight">
           <Children>
 
-            <!-- Name-->
-			  <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Cell.Width" VerticalAlignment="Center" IsEnabled="false">
-              <Children> 
-                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="ArmyManagement.Army.Tuple.Name" Text="@Name" />
+            <!-- Estate: village picture, name and main good -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="400">
+              <Children>
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="62" SuggestedHeight="64" HorizontalAlignment="Left" VerticalAlignment="Center" PositionXOffset="10" Sprite="@SettlementImageID" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="66" SuggestedHeight="68" HorizontalAlignment="Left" VerticalAlignment="Center" PositionXOffset="8" Sprite="frame_small_9" Color="#B9A27BFF" AlphaFactor="0.65" />
+                <!-- Stacked and centered so a long name can take two lines. -->
+                <ListPanel WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="304" HorizontalAlignment="Left" VerticalAlignment="Center" PositionXOffset="88" StackLayout.LayoutMethod="VerticalTopToBottom">
+                  <Children>
+                    <RichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="22" Brush.FontColor="#F4E1C4FF" Brush.TextHorizontalAlignment="Left" Brush.TextVerticalAlignment="Center" Text="@Name" />
+                    <RichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" MarginTop="2" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="18" Brush.FontColor="#9C8A6EFF" Brush.TextHorizontalAlignment="Left" Brush.TextVerticalAlignment="Center" Text="@ProductionText" />
+                  </Children>
+                </ListPanel>
               </Children>
             </Widget>
 
-			<!-- production -->
-			<Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Cell.Width" VerticalAlignment="Center" IsEnabled="false">
-				<Children>
-					<TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="ArmyManagement.Army.Tuple.Name" Text="@PrimaryProduction" />
-				</Children>
-			</Widget>
+            <!-- Plots: developed, with undeveloped below -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="140">
+              <Children>
+                <RichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32" VerticalAlignment="Top" PositionYOffset="12" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="24" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" Text="@PlotsText" />
+                <RichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="24" VerticalAlignment="Top" PositionYOffset="46" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="17" Brush.FontColor="#9C8A6EFF" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" Text="@UndevelopedText" />
+              </Children>
+            </Widget>
 
-			<!-- Plots -->
-			<Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Cell.Width" VerticalAlignment="Center" IsEnabled="false">
-				<Children>
-					<TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="ArmyManagement.Army.Tuple.Name" Text="@OwnedPlots" />
-				</Children>
-			</Widget>
+            <!-- Slaves over capacity, with a bar -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="190">
+              <Children>
+                <RichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32" VerticalAlignment="Top" PositionYOffset="12" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="22" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" Text="@WorkersText" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="160" SuggestedHeight="16" HorizontalAlignment="Center" VerticalAlignment="Top" PositionYOffset="50" Sprite="SquareWRoundedCorners_9" Color="#201D17FF">
+                  <Children>
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="@WorkersFillWidth" SuggestedHeight="8" PositionXOffset="6" PositionYOffset="4" Sprite="SquareWRoundedCorners_9" Color="#B79955FF" />
+                    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="SquareWRoundedCornersFrame_9" Color="#A38C62FF" />
+                  </Children>
+                </Widget>
+              </Children>
+            </Widget>
 
-			<!-- Undeveloped Plots-->
-			<Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Cell.Width" VerticalAlignment="Center" IsEnabled="false">
-				<Children>
-					<TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="ArmyManagement.Army.Tuple.Name" Text="@OwnedUndevelopedPlots" />
-				</Children>
-			</Widget>
+            <!-- Stockpile over capacity, with a bar -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="190">
+              <Children>
+                <RichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32" VerticalAlignment="Top" PositionYOffset="12" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="22" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" Text="@StockpileText" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="160" SuggestedHeight="16" HorizontalAlignment="Center" VerticalAlignment="Top" PositionYOffset="50" Sprite="SquareWRoundedCorners_9" Color="#201D17FF">
+                  <Children>
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="@StockpileFillWidth" SuggestedHeight="8" PositionXOffset="6" PositionYOffset="4" Sprite="SquareWRoundedCorners_9" Color="#B79955FF" />
+                    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="SquareWRoundedCornersFrame_9" Color="#A38C62FF" />
+                  </Children>
+                </Widget>
+              </Children>
+            </Widget>
 
-			<!-- Slaves  -->
-			<Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Cell.Width" VerticalAlignment="Center" IsEnabled="false">
-				<Children>
-					<TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="ArmyManagement.Army.Tuple.Name" Text="@Slaves" />
-				</Children>
-			</Widget>
+            <!-- Yesterday's income -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="180">
+              <Children>
+                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" VerticalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                  <Children>
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="24" SuggestedHeight="24" VerticalAlignment="Center" Sprite="General\Icons\Coin@2x" />
+                    <RichTextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" MarginLeft="8" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="24" Brush.TextHorizontalAlignment="Left" Brush.TextVerticalAlignment="Center" Text="@IncomeText" />
+                  </Children>
+                </ListPanel>
+              </Children>
+            </Widget>
 
-			<!-- Stockpile  -->
-			<Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Cell.Width" VerticalAlignment="Center" IsEnabled="false">
-				<Children>
-					<TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="ArmyManagement.Army.Tuple.Name" Text="@Stockpile" />
-				</Children>
-			</Widget>
+            <!-- Project: name, progress bar, days left and queue -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="254">
+              <Children>
+                <RichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="26" VerticalAlignment="Top" PositionYOffset="8" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="21" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" Text="@ProjectText" />
+                <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="200" SuggestedHeight="16" HorizontalAlignment="Center" VerticalAlignment="Top" PositionYOffset="36" Sprite="SquareWRoundedCorners_9" Color="#201D17FF" IsVisible="@HasProject">
+                  <Children>
+                    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="@ProjectFillWidth" SuggestedHeight="8" PositionXOffset="6" PositionYOffset="4" Sprite="SquareWRoundedCorners_9" Color="#B79955FF" />
+                    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="SquareWRoundedCornersFrame_9" Color="#A38C62FF" />
+                  </Children>
+                </Widget>
+                <RichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="22" VerticalAlignment="Top" PositionYOffset="54" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="16" Brush.FontColor="#9C8A6EFF" Brush.TextHorizontalAlignment="Center" Brush.TextVerticalAlignment="Center" Text="@ProjectDetailText" />
+              </Children>
+            </Widget>
 
-			<!-- LastDayIncome  -->
-			<Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Cell.Width" VerticalAlignment="Center" IsEnabled="false">
-				<Children>
-					<TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="ArmyManagement.Army.Tuple.Name" Text="@LastDayIncome" />
-				</Children>
-			</Widget>
-
-			<!-- CurrentProject  -->
-			<Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Cell.Width" VerticalAlignment="Center" IsEnabled="false">
-				<Children>
-					<TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="ArmyManagement.Army.Tuple.Name" Text="@CurrentProject" />
-				</Children>
-			</Widget>
-
-			<!-- CurrentProjectProgress  -->
-			<Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="!Cell.Width" VerticalAlignment="Center" IsEnabled="false">
-				<Children>
-					<TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="ArmyManagement.Army.Tuple.Name" Text="@CurrentProjectProgress" />
-				</Children>
-			</Widget>
           </Children>
         </ListPanel>
+        <!-- Hover and press feedback, drawn over the row. -->
+        <BrushWidget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="AgricultureEstate.Ledger.Row" />
       </Children>
     </ButtonWidget>
   </Window>
