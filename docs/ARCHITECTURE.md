@@ -20,6 +20,7 @@ AgricultureEstate (mod)         Bannerlord adapter: bootstrap, campaign, patches
 | `EstateEconomy.cs` | Rent/production formulas. |
 | `EstatePlotAvailability.cs` | Reconciles available plots when the MCM plot settings change, without removing owned land. |
 | `EstateProjects.cs` | Project definitions (Land Clearance, Expand Storehouse, Increase Patrols) and their effects. |
+| `EstateLedger.cs` | Estate ledger rules: per-estate `LedgerEntry` figures, totals, bar ratios, days left and column sorting. |
 
 ## Application (`AgricultureEstate.Application`)
 
@@ -59,12 +60,12 @@ Folders are organizational only; most types live in the flat `AgricultureEstate`
 Patch targets are private/internal TaleWorlds members referenced by string; they are the most likely thing to break on a game update.
 
 ### Presentation
-- `EstateScreenController` — creates/destroys Gauntlet layers (removed from the screen they were added to, view models finalized on close; errors go to `EstateLog`) for Land Management (`LandManagementVM` + `GUI/Prefabs/LandManagement.xml`) and the estate ledger (`EstateListVM`/`EstateEntryVM` + `EstateList.xml`/`EstateTuple.xml`).
+- `EstateScreenController` — creates/destroys Gauntlet layers (removed from the screen they were added to, view models finalized on close; errors go to `EstateLog`) for Land Management (`LandManagementVM` + `GUI/Prefabs/LandManagement.xml`) and the estate ledger (`EstateListVM`/`EstateEntryVM` + `EstateList.xml`/`EstateTuple.xml`, with the `AgricultureEstate.LedgerHeader`/`LedgerTotal` sub-prefabs and brushes in `GUI/Brushes/AgricultureEstate.xml`). The ledger reads each estate into an `EstateLedger` entry; sorting and totals happen there.
 - `LandManagementVM` — the largest class; binds UI to `EstateManagement` commands and `VillageLand` data (prisoner transfer, stockpile, toggles, tooltips). After an action it raises property changes for every `[DataSourceProperty]` (`RefreshAll`) instead of rebuilding the screen. Command and hint names (`ExecuteBuyPlot`, `ExecuteBeginOutputHint`, …) are bound in `LandManagement.xml`; rename both together.
 - `Localization` — helper that fills `TextObject` variables (including the `GOLD_ICON` image tag).
 
 ### Module assets (`_Module/`)
-Copied verbatim into the release ZIP: `SubModule.xml`, `settings.xml`, `GUI/` prefabs and sprite data, `ModuleData/Languages/` strings (English + JP), and the sprite `RuntimeDataCache`. See `docs/BUILDING.md` for sprite rules.
+Copied verbatim into the release ZIP: `SubModule.xml`, `settings.xml`, `GUI/` prefabs, brushes and sprite data, `ModuleData/Languages/` strings (English + JP), and the sprite `RuntimeDataCache`. See `docs/BUILDING.md` for sprite rules.
 
 ## Data flow example: buying a plot
 1. Player opens **Land Management** in a village → `AgricultureEstateBehavior.FindOrPreviewVillageLand` returns the estate, or an unregistered empty one that `Register` adds once the player changes it.
