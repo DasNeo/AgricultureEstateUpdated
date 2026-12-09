@@ -1,70 +1,89 @@
 <Prefab>
-	<Constants>
-		<Constant Name="Encyclopedia.Frame.Width" BrushLayer="Default" BrushName="Encyclopedia.Frame" BrushValueType="Width" />
-		<Constant Name="Encyclopedia.Frame.Height" BrushLayer="Default" BrushName="Encyclopedia.Frame" BrushValueType="Height" />
+  <!--
+    Estate ledger: totals for all estates and one row per estate (EstateTuple.xml). Uses the same frame,
+    title tab and panel style as LandManagement.xml. Column widths (400, 140, 190, 190, 180, 254) must match EstateTuple.xml.
+  -->
+  <Constants>
+    <Constant Name="Encyclopedia.Frame.Width" BrushLayer="Default" BrushName="Encyclopedia.Frame" BrushValueType="Width" />
+    <Constant Name="Encyclopedia.Frame.Height" BrushLayer="Default" BrushName="Encyclopedia.Frame" BrushValueType="Height" />
 
-		<Constant Name="Top.Height" Value="240" />
-		<Constant Name="Top.VerticalDivider.Height" Value="!Top.Height" />
-		<Constant Name="Top.VerticalDivider.Width" Value="15" />
-		<Constant Name="Top.VerticalDivider.Thin.Width" Value="7" />
+  </Constants>
+  <Window>
+    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="BlankWhiteSquare_9" Color="#000000CC">
+      <Children>
+        <BrushWidget Id="LedgerPopup" DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Encyclopedia.Frame.Width" SuggestedHeight="!Encyclopedia.Frame.Height" HorizontalAlignment="Center" VerticalAlignment="Center" MarginBottom="35" Brush="Encyclopedia.Frame">
+          <Children>
 
-		<Constant Name="Reference.AlphaFactor" Value="0" />
-	</Constants>
-	<Window>
-		<Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="BlankWhiteSquare_9" Color="#000000CC">
-			<Standard.PopupCloseButton HorizontalAlignment="Center" VerticalAlignment="Center" MarginTop="940" Command.Click="Close" Parameter.ButtonText="Leave" />
-			<Children>
+            <!-- Title tab -->
+            <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="590" SuggestedHeight="155" HorizontalAlignment="Center" VerticalAlignment="Top" PositionXOffset="6" PositionYOffset="-18" Sprite="StdAssets\tabbar_popup" IsDisabled="true">
+              <Children>
+                <RichTextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" VerticalAlignment="Center" PositionYOffset="-25" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="36" IsDisabled="true" Text="@TitleText" />
+              </Children>
+            </Widget>
 
-				<ListPanel Id="Title" DataSource="{Title}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="VerticalBottomToTop" MarginTop="30">
-					<ItemTemplate>
-						<EstateTuple ButtonType="Radio" />
-					</ItemTemplate>
-				</ListPanel>
-				
-				<Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="7" HorizontalAlignment="Right" VerticalAlignment="Top" Sprite="TownManagement\title_divider" AlphaFactor="0.7" MarginTop="100" MarginLeft="10" MarginRight="10" />
+            <!-- Totals -->
+            <ListPanel Id="Totals" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" VerticalAlignment="Top" PositionYOffset="102" StackLayout.LayoutMethod="HorizontalLeftToRight" IsVisible="@HasEstates">
+              <Children>
+                <AgricultureEstate.LedgerTotal Parameter.Icon="General\Mission\house" Parameter.Label="@EstatesTotalLabel" Parameter.Value="@EstatesTotalText" />
+                <AgricultureEstate.LedgerTotal Parameter.Icon="General\Icons\Production\wheat" Parameter.Label="@LandTotalLabel" Parameter.Value="@LandTotalText" />
+                <AgricultureEstate.LedgerTotal Parameter.Icon="General\Mission\prisoner" Parameter.Label="@WorkersHeader" Parameter.Value="@WorkersTotalText" />
+                <AgricultureEstate.LedgerTotal Parameter.Icon="SPGeneral\GameMenu\warehouse_icon" Parameter.Label="@StockpileHeader" Parameter.Value="@StockpileTotalText" />
+                <AgricultureEstate.LedgerTotal Parameter.Icon="General\Icons\Coin@2x" Parameter.Label="@IncomeHeader" Parameter.Value="@IncomeTotalText" />
+                <AgricultureEstate.LedgerTotal Parameter.Icon="SPGeneral\TownManagement\project_popup_hammer_icon" Parameter.Label="@ProjectsTotalLabel" Parameter.Value="@ProjectsTotalText" />
+              </Children>
+            </ListPanel>
 
-				<ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent">
-					<Children>
-						<ScrollablePanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginTop="110" MarginBottom="210" AutoHideScrollBars="true" ClipRect="EstateListClipRect" InnerPanel="EstateListClipRect\EstateList" VerticalScrollbar="..\EstateListScrollbar\Scrollbar">
-							<Children>
-								<Widget Id="EstateListClipRect" WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" ClipContents="true">
-									<Children>
-										<ListPanel Id="EstateList" DataSource="{Estates}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="VerticalBottomToTop">
-											<ItemTemplate>
-												<EstateTuple ButtonType="Radio" />
-											</ItemTemplate>
-										</ListPanel>
-									</Children>
-								</Widget>
+            <!-- Table -->
+            <Widget Id="LedgerTable" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="1400" SuggestedHeight="640" HorizontalAlignment="Center" VerticalAlignment="Top" PositionYOffset="180">
+              <Children>
+                <Widget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="BlankWhiteSquare_9" Color="#080806B0" />
+                <Widget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="frame_small_9" Color="#B9A27BFF" AlphaFactor="0.65" />
 
-							</Children>
-						</ScrollablePanel>
+                <!-- Column headings: click to sort, again to reverse. -->
+                <ListPanel Id="Headers" WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="52" MarginLeft="16" MarginTop="6" StackLayout.LayoutMethod="HorizontalLeftToRight" IsVisible="@HasEstates">
+                  <Children>
+                    <AgricultureEstate.LedgerHeader Parameter.Width="400" Parameter.Align="Left" Parameter.Indent="88" Parameter.Text="@EstateHeader" Parameter.Command="ExecuteSortByEstate" Parameter.SortState="@EstateSortState" Parameter.IsSelected="@IsEstateSortSelected" />
+                    <AgricultureEstate.LedgerHeader Parameter.Width="140" Parameter.Text="@LandHeader" Parameter.Command="ExecuteSortByLand" Parameter.SortState="@LandSortState" Parameter.IsSelected="@IsLandSortSelected" />
+                    <AgricultureEstate.LedgerHeader Parameter.Width="190" Parameter.Text="@WorkersHeader" Parameter.Command="ExecuteSortByWorkers" Parameter.SortState="@WorkersSortState" Parameter.IsSelected="@IsWorkersSortSelected" />
+                    <AgricultureEstate.LedgerHeader Parameter.Width="190" Parameter.Text="@StockpileHeader" Parameter.Command="ExecuteSortByStockpile" Parameter.SortState="@StockpileSortState" Parameter.IsSelected="@IsStockpileSortSelected" />
+                    <AgricultureEstate.LedgerHeader Parameter.Width="180" Parameter.Text="@IncomeColumnHeader" Parameter.Command="ExecuteSortByIncome" Parameter.SortState="@IncomeSortState" Parameter.IsSelected="@IsIncomeSortSelected" />
+                    <AgricultureEstate.LedgerHeader Parameter.Width="254" Parameter.Text="@ProjectHeader" Parameter.Command="ExecuteSortByProject" Parameter.SortState="@ProjectSortState" Parameter.IsSelected="@IsProjectSortSelected" />
+                  </Children>
+                </ListPanel>
+                <Widget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="2" MarginLeft="16" MarginRight="16" PositionYOffset="60" Sprite="SPGeneral\TownManagement\title_divider" IsVisible="@HasEstates" />
 
-						
-						
-						<Standard.VerticalScrollbar Id="EstateListScrollbar" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" MarginRight="2" MarginLeft="2" MarginBottom="3" />
-					</Children>
-				</ListPanel>
+                <!-- Rows -->
+                <ScrollablePanel Id="EstateScroll" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="16" MarginRight="30" MarginTop="72" MarginBottom="12" AutoHideScrollBars="true" ClipRect="EstateListClipRect" InnerPanel="EstateListClipRect\EstateList" MouseScrollAxis="Vertical" VerticalScrollbar="..\EstateListScrollbar\Scrollbar">
+                  <Children>
+                    <Widget Id="EstateListClipRect" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" ClipContents="true">
+                      <Children>
+                        <ListPanel Id="EstateList" DataSource="{Estates}" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="VerticalTopToBottom">
+                          <ItemTemplate>
+                            <EstateTuple />
+                          </ItemTemplate>
+                        </ListPanel>
+                      </Children>
+                    </Widget>
+                  </Children>
+                </ScrollablePanel>
+                <Standard.VerticalScrollbar Id="EstateListScrollbar" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" MarginRight="8" MarginTop="72" MarginBottom="12" />
 
-				<Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="7" HorizontalAlignment="Right" VerticalAlignment="Bottom" Sprite="TownManagement\title_divider" AlphaFactor="0.7" MarginBottom="200" MarginLeft="10" MarginRight="10" />
-				
-				<!--Close Button-->
-				<ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" MarginTop="950">
-					<Children>
-						<ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedHeight="48" SuggestedWidth="240" HorizontalAlignment="Center" VerticalAlignment="Bottom" Brush="ButtonBrush1" Command.Click="Close" IsEnabled="true">
-							<Children>
-								<RichTextWidget DoNotAcceptEvents="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" VerticalAlignment="Center" Brush="OverlayPopup.ButtonText" Brush.FontSize="20" Text="@CloseString" />
-							</Children>
-						</ButtonWidget>
-						<ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedHeight="48" SuggestedWidth="240" HorizontalAlignment="Center" VerticalAlignment="Bottom" Brush="ButtonBrush2" Command.Click="Sort" IsEnabled="true">
-							<Children>
-								<RichTextWidget DoNotAcceptEvents="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" VerticalAlignment="Center" Brush="OverlayPopup.ButtonText" Brush.FontSize="20" Text="@SortString" />
-							</Children>
-						</ButtonWidget>
-					</Children>
-				</ListPanel>
+                <!-- No estates yet -->
+                <RichTextWidget DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" SuggestedWidth="760" HorizontalAlignment="Center" VerticalAlignment="Center" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="26" Brush.TextHorizontalAlignment="Center" IsVisible="@HasNoEstates" Text="@EmptyText" />
+              </Children>
+            </Widget>
 
-			</Children>
-		</Widget>
-	</Window>
+            <RichTextWidget DoNotAcceptEvents="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" VerticalAlignment="Top" PositionYOffset="832" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="19" Brush.FontColor="#9C8A6EFF" IsVisible="@HasEstates" Text="@HintText" />
+
+            <!-- Close -->
+            <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="240" SuggestedHeight="44" HorizontalAlignment="Center" VerticalAlignment="Bottom" MarginBottom="28" Brush="ButtonBrush2" Command.Click="Close">
+              <Children>
+                <RichTextWidget DoNotAcceptEvents="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" VerticalAlignment="Center" Brush="OverlayPopup.ButtonText" Brush.FontSize="22" Text="@CloseString" />
+              </Children>
+            </ButtonWidget>
+          </Children>
+        </BrushWidget>
+      </Children>
+    </Widget>
+  </Window>
 </Prefab>
