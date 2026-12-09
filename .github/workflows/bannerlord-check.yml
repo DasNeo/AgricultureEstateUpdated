@@ -1,4 +1,4 @@
-name: Check Bannerlord compatibility
+name: 2. Refresh version PR / build PRs
 
 on:
   pull_request:

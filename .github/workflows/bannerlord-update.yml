@@ -1,4 +1,4 @@
-name: Prepare Bannerlord update PR
+name: 1. Create version PR
 run-name: Prepare Bannerlord ${{ inputs.bannerlord_version }} update
 
 on:
