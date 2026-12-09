@@ -92,20 +92,27 @@
     <string id="agricultureestate_slave_revolt_party_name" text="{VILLAGE_NAME} Slave Revolt" />
     <string id="agricultureestate_error" text="Agriculture Estate ran into an error. Details are in the game log." />
 
-    <string id="agricultureestate_estate_village" text="Village" />
-    <string id="agricultureestate_owned_plots" text="Owned Plots" />
-    <string id="agricultureestate_owned_undev_plots" text="Owned Undeveloped Plots" />
+    <!-- Estate ledger -->
+    <string id="agricultureestate_ledger_title" text="Estate Ledger" />
+    <string id="agricultureestate_ledger_hint" text="Click an estate to open its Land Management." />
+    <string id="agricultureestate_ledger_empty" text="You do not own land in any village yet. Buy plots from a village's Land Management to start an estate." />
+    <string id="agricultureestate_ledger_col_estate" text="Estate" />
+    <string id="agricultureestate_ledger_col_land" text="Plots" />
+    <string id="agricultureestate_ledger_col_income" text="Income" />
+    <string id="agricultureestate_ledger_col_project" text="Project" />
+    <string id="agricultureestate_ledger_total_estates" text="Estates" />
+    <string id="agricultureestate_ledger_total_plots" text="Plots" />
+    <string id="agricultureestate_ledger_total_plots_value" text="{PLOTS} (+{UNDEVELOPED})" />
+    <string id="agricultureestate_ledger_total_projects" text="Projects" />
+    <string id="agricultureestate_ledger_undeveloped_count" text="+{COUNT} undeveloped" />
+    <string id="agricultureestate_ledger_idle" text="Idle" />
+    <string id="agricultureestate_ledger_queued" text="{COUNT} queued" />
+    <string id="agricultureestate_ledger_day_left" text="1 day left" />
+    <string id="agricultureestate_ledger_days_left" text="{DAYS} days left" />
     <string id="agricultureestate_last_day_income" text="Last Day Income" />
-    <string id="agricultureestate_primary_production" text="Primary Production" />
-    <string id="agricultureestate_current_project" text="Current Project" />
-    <string id="agricultureestate_current_project_progress" text="Current Project Progress" />
-    <string id="agricultureestate_village_name" text="Villege Name" />
     <string id="agricultureestate_slaves" text="Slaves" />
     <string id="agricultureestate_stockpile" text="Stockpile" />
-    <string id="agricultureestate_ui_sort_by" text="Sort by" />
-    <string id="agricultureestate_ui_continue" text="Continue" />
 
-    <string id="agricultureestate_ui_sort" text="Sort" />
     <string id="agricultureestate_ui_upgrades" text="Upgrades" />
     <string id="agricultureestate_ui_slaves" text="Slaves" />
     <string id="agricultureestate_ui_manage_slaves" text="Manage Slaves" />

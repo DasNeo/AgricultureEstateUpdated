@@ -21,7 +21,7 @@ Keep a backup of your campaign save before updating the mod or changing your mod
 3. **Collect or sell your goods.** Withdraw goods from the estate stockpile to sell yourself, or enable automatic sales to the village market.
 4. **Improve your estate.** Clear more land, expand storage, and increase patrols as your estate grows.
 
-Open the estate ledger to review your estates and their income. Hover over controls for costs, output estimates, and other details. Several controls support Shift-click shortcuts described in their tooltips.
+Open the estate ledger from Land Management to see all your estates at once: totals across estates, and for each one its plots, slaves, stockpile, last day's income and project progress. Click a column heading to sort by it, or click an estate to open its Land Management. Hover over controls for costs, output estimates, and other details. Several controls support Shift-click shortcuts described in their tooltips.
 
 Plots are traded with the village: the purchase price goes into the village's funds, and when you sell a plot the village pays for it out of those funds. Project costs are not paid to the village.
 

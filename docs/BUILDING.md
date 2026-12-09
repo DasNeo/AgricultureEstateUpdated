@@ -8,21 +8,62 @@ One-time setup:
 2. In **Settings → Actions → General → Workflow permissions**, enable **Allow GitHub Actions to create and approve pull requests**. Organization policy must permit this too. The workflow only creates PRs; it does not approve or merge them.
 3. Ensure repository/organization policy permits the requested job permissions for creating branches/PRs, reporting commit statuses, and publishing tags/releases. No API keys or additional secrets are required.
 
-Open **Actions → Prepare Bannerlord update PR → Run workflow**, select the default branch, enter a version, and run it.
+The workflows are numbered in the order a game update goes through them:
+
+| Workflow | Runs | Use it to |
+| --- | --- | --- |
+| **1. Create version PR** | manually | open a `codex/bannerlord-…` PR for a new game version |
+| **2. Refresh version PRs / build PRs** | on every PR, or manually | build and test PRs; run it manually to merge the default branch into the open version PRs (`all`, the default) or one of them (its number) and rebuild their previews |
+| **3. Publish version PR preview** | after 1 or 2, daily, or manually | publish the `pr-<n>-preview` prerelease (and mirror it to Nexus); the daily run removes previews of closed PRs |
+| **4. Release merged version PR** | when a version PR is merged | publish the release |
+
+Open **Actions → 1. Create version PR → Run workflow**, select the default branch, enter a version, and run it.
 
 The workflow creates a branch and PR that pins the exact NuGet reference version in `BannerlordVersion.props`. It then builds and tests that PR commit and attaches a **Bannerlord initial compatibility** status with a link to the logs. The PR remains open even if compilation fails. Fix any API changes manually on the PR branch, review the changes, and merge when ready. There are no AI actions or automatic source patches.
 
-**Check Bannerlord compatibility** checks subsequent PR updates using the pinned references. It also builds and tests every other PR: when a PR has no `BannerlordVersion.props`, it uses the newest `Bannerlord.ReferenceAssemblies` version published on NuGet (beta included; stable wins over a beta of the same version). Those PRs only get a build and test run, never a preview or release. Depending on GitHub's policy, a bot-created PR's automatic checks may require approval; the manual preparation workflow performs its own initial validation regardless.
+**2. Refresh version PRs / build PRs** checks subsequent PR updates using the pinned references. It also builds and tests every other PR: when a PR has no `BannerlordVersion.props`, it uses the newest `Bannerlord.ReferenceAssemblies` version published on NuGet (beta included; stable wins over a beta of the same version). Those PRs only get a build and test run, never a preview or release. Depending on GitHub's policy, a bot-created PR's automatic checks may require approval; the manual preparation workflow performs its own initial validation regardless.
 
 Successful builds also create or update **one GitHub prerelease per open version PR**, tagged `pr-<number>-preview`. Download its ZIP from Releases to test before merging. The tag, ZIP, checksum, and notes are updated for each successful build; notes identify the exact PR commit and source workflow. Failed builds leave the previous successful preview available, so check its commit before testing. Previews never become the latest release.
 
-The build jobs have read-only repository access. A separate **Manage Bannerlord PR prerelease** workflow, running trusted publisher code from the default branch, validates the source run, PR, pinned version, archive paths, and checksum before publishing. It skips builds for outdated PR commits. Publication and cleanup are serialized per PR.
+The build jobs have read-only repository access. A separate **3. Publish version PR preview** workflow, running trusted publisher code from the default branch, validates the source run, PR, pinned version, archive paths, and checksum before publishing. It skips builds for outdated PR commits. Publication and cleanup are serialized per PR.
 
-After installing these changes, existing PRs can stay open. Run **Actions → Check Bannerlord compatibility → Run workflow**, select the default branch and enter the existing PR number (for example `18`). This builds the PR's current source using the default branch's packaging helpers, so recreating the PR or updating its branch is not required just to get a preview.
+After installing these changes, existing PRs can stay open. Run **Actions → 2. Refresh version PRs / build PRs → Run workflow** and select the default branch. Leave the input at `all` to refresh every open version PR, or enter one PR number (for example `18`). Each PR gets the default branch merged in, then is built and previewed using the default branch's packaging helpers. `all` starts one ordinary run per PR, the same as starting each by hand, so each PR succeeds or fails on its own. Use it whenever the open version PRs should pick up changes from the default branch. Refreshing is never started automatically, a release is published only when you merge a version PR, and Nexus uploads still wait for your approval.
 
-Closing a version PR removes its temporary prerelease and tag. Merging also removes the preview; the separate merged-release workflow still rebuilds and publishes the reviewed merge commit. Release immutability must remain disabled for rolling previews. If a preview has been made immutable, cleanup/update stops instead of modifying it.
+Once a version PR is closed or merged, the next daily run of **3. Publish version PR preview** removes its temporary prerelease and tag. To remove it at once, run that workflow manually. GitHub blocks `pull_request_target` on public repositories by default, so the cleanup cannot run at the moment a PR closes. Merging also removes the preview; the separate merged-release workflow still rebuilds and publishes the reviewed merge commit. Release immutability must remain disabled for rolling previews. If a preview has been made immutable, cleanup/update stops instead of modifying it.
 
-Merging the generated version PR into the default branch triggers **Release merged Bannerlord update**. It checks that the PR changed `BannerlordVersion.props`, checks out the exact merge commit, builds and tests again, then publishes a GitHub release (still marked as a prerelease when targeting a beta game package). Closing without merging does not publish a merged release. Ordinary PRs, direct pushes, and merges to other branches do not publish through this workflow. Keep the generated `codex/bannerlord-...` branch name until merging. Merge using your GitHub account; merges performed with a workflow's `GITHUB_TOKEN` do not trigger the closed-PR release event.
+### Mirror previews to Nexus Mods
+
+Each version PR's preview can be mirrored to its own file on the Nexus Mods page, for example "AgricultureEstate for Bannerlord 1.3.15". Every successful preview asks for approval before uploading, so approve only builds you have tested in-game. The mirror uses the official [Nexus Mods upload action](https://github.com/Nexus-Mods/upload-action) (beta, v3 API).
+
+One-time setup:
+
+1. Create a Nexus Mods API key at <https://www.nexusmods.com/settings/api-keys>.
+2. In **Settings → Environments**, create an environment named `nexus`. Add yourself under **Required reviewers**, restrict deployments to the default branch, and add the key as the environment secret `NEXUSMODS_API_KEY`. The workflow refuses to upload if the environment has no required reviewers.
+
+For each game version you want to mirror:
+
+1. Upload the PR's preview ZIP by hand once. Nexus Mods can only add versions to an existing file; it cannot create new files through the API.
+2. Copy the file ID from **Files → Advanced** on the mod page, or from the file's edit menu on **Manage Files**.
+3. Add it to [`.github/nexus-files.json`](../.github/nexus-files.json) on the default branch. Keys are `x.y.z` for a stable game version, `x.y.z-beta` for a beta, or an exact reference package:
+
+   ```json
+   {
+     "files": {
+       "1.3.15": { "file_id": 12345, "update_mod_version": true },
+       "1.5.4-beta": { "file_id": 12346, "category": "optional" }
+     }
+   }
+   ```
+
+   `category` defaults to `main`. Set `update_mod_version` to `true` for one file only, usually the newest stable game version, because the mod page has a single version field.
+
+After each successful preview publication, **3. Publish version PR preview** looks up the game version in the mapping. Unmapped versions are skipped without asking for approval. For mapped versions, the `nexus` job waits for approval. A newer build of the same file replaces an approval that is still waiting. After approval, the job checks that the PR is still open, that the preview still points at the approved commit, and that the ZIP matches its checksum. If anything has changed, it skips the upload, because the newer build requests its own approval. It then uploads the ZIP as a new version of the mapped file and archives the previous version. The Nexus version is `<game version>.<build>`, for example `1.5.7.32` or `1.5.5.33-beta`. `<build>` is the run number of **3. Publish version PR preview** (including its daily cleanup runs), so it only ever increases, though not in steps of one. The ZIP is named `AgricultureEstate-<Nexus version>.zip` and the display name is `Agriculture Estate Updated <Nexus version>`. The mod `<Version>` from the csproj appears in the file description.
+
+The upload runs the default branch's scripts. Only the approved job sees the API key, and it has read-only repository access. Removing a closed version PR's GitHub preview leaves its Nexus file: archive that file on Nexus Mods by hand, and remove its mapping entry.
+
+### Release merged version PRs
+
+Merging the generated version PR into the default branch triggers **4. Release merged version PR**. It checks that the PR changed `BannerlordVersion.props`, checks out the exact merge commit, builds and tests again, then publishes a GitHub release (still marked as a prerelease when targeting a beta game package). Closing without merging does not publish a merged release. Ordinary PRs, direct pushes, and merges to other branches do not publish through this workflow. Keep the generated `codex/bannerlord-...` branch name until merging. Merge using your GitHub account; merges performed with a workflow's `GITHUB_TOKEN` do not trigger the closed-PR release event.
 
 Accepted inputs:
 

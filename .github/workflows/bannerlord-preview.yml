@@ -1,11 +1,17 @@
-name: Manage Bannerlord PR prerelease
+# Do not rename this file: the Nexus version's build number is this workflow's run number,
+# and a renamed file starts counting from 1 again.
+name: 3. Publish version PR preview
 
 on:
   workflow_run:
-    workflows: [Prepare Bannerlord update PR, Check Bannerlord compatibility]
+    # Must match the `name:` of these workflows exactly.
+    workflows: ['1. Create version PR', '2. Refresh version PRs / build PRs']
     types: [completed]
-  pull_request_target:
-    types: [closed]
+  # Removes previews of closed PRs. GitHub blocks pull_request_target on public
+  # repositories by default, so closed PRs are found by a daily sweep instead.
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,25 +21,14 @@ permissions:
 jobs:
   identify:
     if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_repository.full_name == github.repository) ||
-      (github.event_name == 'pull_request_target' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       github.event.pull_request.base.ref == github.event.repository.default_branch &&
-       startsWith(github.event.pull_request.head.ref, 'codex/bannerlord-'))
+      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     outputs:
-      number: ${{ steps.closed.outputs.number || steps.metadata.outputs.number }}
+      number: ${{ steps.metadata.outputs.number }}
     steps:
-      - name: Identify closed PR
-        id: closed
-        if: github.event_name == 'pull_request_target'
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
       - name: Look for a successful preview artifact
         id: artifact
-        if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -71,6 +66,10 @@ jobs:
     concurrency:
       group: bannerlord-preview-pr-${{ needs.identify.outputs.number }}
       cancel-in-progress: false
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+      source: ${{ steps.publish.outputs.source }}
+      package: ${{ steps.publish.outputs.package }}
     steps:
       # Privileged jobs use publisher code from the default branch, never PR code.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -78,23 +77,155 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: github.event_name == 'workflow_run'
         with:
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
           name: pr-preview
           path: preview
       - name: Publish, update, or remove the PR prerelease
+        id: publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ needs.identify.outputs.number }}
           SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
-          EVENT_NAME: ${{ github.event_name }}
+        run: ./scripts/Manage-Prerelease.ps1 -PullRequestNumber $env:PR_NUMBER -RunId $env:SOURCE_RUN_ID -ArtifactDirectory preview
+
+  find-stale:
+    # Daily (or manual) sweep for previews whose PR is no longer open.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      numbers: ${{ steps.stale.outputs.numbers }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: List previews of closed PRs
+        id: stale
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: ./scripts/Find-StalePreviews.ps1
+
+  cleanup:
+    needs: find-stale
+    if: needs.find-stale.outputs.numbers != '' && needs.find-stale.outputs.numbers != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    strategy:
+      fail-fast: false
+      matrix:
+        number: ${{ fromJSON(needs.find-stale.outputs.numbers) }}
+    # Same group as `manage`, so cleanup never overlaps a publication for the same PR.
+    concurrency:
+      group: bannerlord-preview-pr-${{ matrix.number }}
+      cancel-in-progress: false
+    steps:
+      # Privileged jobs use publisher code from the default branch, never PR code.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Remove the PR prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ matrix.number }}
+        run: ./scripts/Manage-Prerelease.ps1 -PullRequestNumber $env:PR_NUMBER -Cleanup
+
+  nexus-target:
+    # Decide before the approval gate whether this game version is mirrored at all,
+    # so unmapped versions never ask for an approval.
+    needs: [identify, manage]
+    if: github.event_name == 'workflow_run' && needs.manage.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      file_id: ${{ steps.target.outputs.file_id }}
+      category: ${{ steps.target.outputs.category }}
+      update_mod_version: ${{ steps.target.outputs.update_mod_version }}
+      game_version: ${{ steps.target.outputs.game_version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Resolve the Nexus Mods file for this game version
+        id: target
+        shell: pwsh
+        env:
+          PACKAGE: ${{ needs.manage.outputs.package }}
+        run: ./scripts/Resolve-NexusTarget.ps1 -ConfigPath .github/nexus-files.json -Package $env:PACKAGE
+      - name: Require an approval gate on the nexus environment
+        if: steps.target.outputs.file_id != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          if ($env:EVENT_NAME -eq 'pull_request_target') {
-            ./scripts/Manage-Prerelease.ps1 -PullRequestNumber $env:PR_NUMBER -Cleanup
-          } else {
-            ./scripts/Manage-Prerelease.ps1 -PullRequestNumber $env:PR_NUMBER -RunId $env:SOURCE_RUN_ID -ArtifactDirectory preview
+          # GitHub creates a missing environment without protection on first use,
+          # which would upload every build unreviewed. Refuse instead.
+          $json = gh api "repos/$env:GH_REPO/environments/nexus" 2>&1
+          if ($LASTEXITCODE -ne 0) { throw "The 'nexus' environment does not exist. See docs/BUILDING.md." }
+          $environment = $json -join "`n" | ConvertFrom-Json
+          if (-not @($environment.protection_rules | Where-Object type -eq 'required_reviewers').Count) {
+            throw "The 'nexus' environment must have required reviewers. See docs/BUILDING.md."
           }
+
+  nexus:
+    # Mirrors the published preview to its Nexus Mods file after a maintainer approves it.
+    needs: [identify, manage, nexus-target]
+    if: needs.nexus-target.outputs.file_id != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: nexus
+    permissions:
+      contents: read
+    # One pending approval per Nexus file: a newer build replaces an older one still waiting.
+    concurrency:
+      group: nexus-file-${{ needs.nexus-target.outputs.file_id }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Revalidate and stage the approved preview
+        id: stage
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.identify.outputs.number }}
+          SOURCE: ${{ needs.manage.outputs.source }}
+          PACKAGE: ${{ needs.manage.outputs.package }}
+          GAME_VERSION: ${{ needs.nexus-target.outputs.game_version }}
+        run: >-
+          ./scripts/Get-NexusUpload.ps1 -PullRequestNumber $env:PR_NUMBER -SourceCommit $env:SOURCE
+          -Package $env:PACKAGE -GameVersion $env:GAME_VERSION -BuildNumber $env:GITHUB_RUN_NUMBER
+          -OutputDirectory "$env:RUNNER_TEMP/nexus"
+      - name: Upload to Nexus Mods
+        if: steps.stage.outputs.file != ''
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ needs.nexus-target.outputs.file_id }}
+          filename: ${{ steps.stage.outputs.file }}
+          version: ${{ steps.stage.outputs.version }}
+          display_name: ${{ steps.stage.outputs.display_name }}
+          description: ${{ steps.stage.outputs.description }}
+          category: ${{ needs.nexus-target.outputs.category }}
+          archive_existing_version: 'true'
+          update_mod_version: ${{ needs.nexus-target.outputs.update_mod_version }}

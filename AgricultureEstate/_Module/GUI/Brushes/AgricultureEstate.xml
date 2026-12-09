@@ -1,0 +1,37 @@
+<Brushes>
+
+  <!--
+    Hover and press feedback for a clickable estate row in the ledger. The row's dark background is a
+    child widget in EstateTuple.xml; this brush only adds a gold tint and a brighter frame on hover.
+  -->
+  <Brush Name="AgricultureEstate.Ledger.Row">
+    <Layers>
+      <BrushLayer Name="Highlight" Sprite="BlankWhiteSquare_9" Color="#C9A86A1E" IsHidden="true" />
+      <BrushLayer Name="Frame" Sprite="frame_small_9" Color="#E2C995FF" IsHidden="true" />
+    </Layers>
+    <Styles>
+      <Style Name="Default">
+        <BrushLayer Name="Highlight" IsHidden="true" />
+        <BrushLayer Name="Frame" IsHidden="true" />
+      </Style>
+      <Style Name="Hovered">
+        <BrushLayer Name="Highlight" IsHidden="false" />
+        <BrushLayer Name="Frame" IsHidden="false" />
+      </Style>
+      <Style Name="Pressed">
+        <BrushLayer Name="Highlight" IsHidden="false" Color="#C9A86A38" />
+        <BrushLayer Name="Frame" IsHidden="false" />
+      </Style>
+    </Styles>
+  </Brush>
+
+  <!-- A sortable column heading in the ledger. -->
+  <Brush Name="AgricultureEstate.Ledger.Header.Text" Font="Galahad" TextHorizontalAlignment="Center" TextVerticalAlignment="Center">
+    <Styles>
+      <Style Name="Default" FontColor="#C6AC8DFF" FontSize="22" />
+      <Style Name="Hovered" FontColor="#F4E1C4FF" FontSize="22" />
+      <Style Name="Selected" FontColor="#F6CC89FF" FontSize="22" />
+    </Styles>
+  </Brush>
+
+</Brushes>
