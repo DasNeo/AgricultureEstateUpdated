@@ -174,3 +174,24 @@ jobs:
         with:
           name: pr-validation
           path: artifacts/
+
+  request-preview:
+    # Runs started by "all" belong to github-actions[bot], and GitHub does not start
+    # workflow_run workflows for those. Ask the preview workflow to publish this build
+    # directly instead. Runs you start yourself are picked up by workflow_run as usual.
+    name: Request the preview for this build
+    needs: [resolve, compatibility]
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
+      needs.resolve.outputs.preview == 'true' && needs.compatibility.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Ask the preview workflow to publish this run's build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run bannerlord-preview.yml --repo "$GH_REPO" --ref "$DEFAULT_BRANCH" -f source_run_id="$GITHUB_RUN_ID"
