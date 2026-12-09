@@ -1,0 +1,23 @@
+<Prefab>
+  <!-- A sortable ledger column heading. The arrow shows the sort direction of the selected column. -->
+  <Parameters>
+    <Parameter Name="Width" DefaultValue="150" />
+    <Parameter Name="Text" DefaultValue="" />
+    <Parameter Name="Command" DefaultValue="" />
+    <Parameter Name="SortState" DefaultValue="0" />
+    <Parameter Name="IsSelected" DefaultValue="false" />
+    <Parameter Name="Align" DefaultValue="Center" />
+    <Parameter Name="Indent" DefaultValue="0" />
+  </Parameters>
+  <Window>
+    <SortButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="*Width" Command.Click="*Command" IsSelected="*IsSelected" SortState="*SortState" SortVisualWidget="HeaderText\SortArrow" UpdateChildrenStates="true">
+      <Children>
+        <TextWidget Id="HeaderText" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" MaxWidth="*Width" HorizontalAlignment="*Align" MarginLeft="*Indent" VerticalAlignment="Center" Brush="AgricultureEstate.Ledger.Header.Text" ClipContents="false" Text="*Text">
+          <Children>
+            <BrushWidget Id="SortArrow" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="18" SuggestedHeight="18" HorizontalAlignment="Right" VerticalAlignment="Center" PositionXOffset="22" Brush="ArmyManagement.Sort.ArrowBrush" />
+          </Children>
+        </TextWidget>
+      </Children>
+    </SortButtonWidget>
+  </Window>
+</Prefab>

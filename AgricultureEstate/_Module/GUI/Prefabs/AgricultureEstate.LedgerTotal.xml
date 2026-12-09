@@ -1,0 +1,19 @@
+<Prefab>
+  <!-- One figure in the ledger's totals strip: an icon, a small label and the value. -->
+  <Parameters>
+    <Parameter Name="Icon" DefaultValue="General\Icons\Coin@2x" />
+    <Parameter Name="Label" DefaultValue="" />
+    <Parameter Name="Value" DefaultValue="" />
+  </Parameters>
+  <Window>
+    <Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="214" SuggestedHeight="58" MarginLeft="6" MarginRight="6">
+      <Children>
+        <Widget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="BlankWhiteSquare_9" Color="#080806C0" />
+        <Widget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="frame_small_9" Color="#B9A27BFF" AlphaFactor="0.5" />
+        <Widget DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="30" SuggestedHeight="30" HorizontalAlignment="Left" VerticalAlignment="Center" PositionXOffset="14" Sprite="*Icon" Color="#DCC28AFF" />
+        <RichTextWidget DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="152" SuggestedHeight="22" HorizontalAlignment="Left" VerticalAlignment="Top" PositionXOffset="54" PositionYOffset="5" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="17" Brush.FontColor="#9C8A6EFF" Brush.TextHorizontalAlignment="Left" Brush.TextVerticalAlignment="Center" Text="*Label" />
+        <RichTextWidget DoNotAcceptEvents="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="152" SuggestedHeight="28" HorizontalAlignment="Left" VerticalAlignment="Top" PositionXOffset="54" PositionYOffset="25" Brush="Recruitment.Popup.Title.Text" Brush.FontSize="24" Brush.FontColor="#F4E1C4FF" Brush.TextHorizontalAlignment="Left" Brush.TextVerticalAlignment="Center" Text="*Value" />
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

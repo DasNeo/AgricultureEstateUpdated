@@ -1,146 +1,161 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using TaleWorlds.CampaignSystem.Roster;
-using TaleWorlds.CampaignSystem.Settlements;
-using TaleWorlds.Core;
+using AgricultureEstate.Domain;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
 namespace AgricultureEstate
 {
-    /// <summary>View model for the estate ledger (EstateList.xml): one row per estate where the player owns land, sortable by column.</summary>
+    /// <summary>
+    /// View model for the estate ledger (EstateList.xml): totals for all estates, and one row per
+    /// estate where the player owns land, sortable by clicking a column heading.
+    /// </summary>
     public class EstateListVM : ViewModel
     {
-        /// <summary>The column to sort by, as its untranslated heading (e.g. "Village Name").</summary>
-        public static string SortType = "Village Name";
+        // SortButtonWidget states, as CampaignUIHelper.SortState: 0 unsorted, 1 ascending, 2 descending.
+        private const int Unsorted = 0, Ascending = 1, Descending = 2;
 
-        /// <summary>One row per estate where the player owns any plot.</summary>
-        public MBBindingList<EstateEntryVM> Estates { get; set; }
+        // The chosen order is kept while the game runs, so reopening the ledger keeps it.
+        private static LedgerColumn _sortColumn = LedgerColumn.Estate;
+        private static bool _sortAscending = true;
 
-        /// <summary>The single heading row.</summary>
-        public MBBindingList<EstateEntryVM> Title { get; set; }
-
-        private string _currentSort = "";
-
-
-        [DataSourceProperty]
-        public string CloseString => new TextObject("{=agricultureestate_ui_close}Close").ToString();
-        [DataSourceProperty]
-        public string SortString => new TextObject("{=agricultureestate_ui_sort}Sort").ToString();
+        private readonly LedgerTotals _totals;
 
         /// <summary>Builds the rows from all estates where the player owns land.</summary>
         public EstateListVM()
         {
-            this.Title = new MBBindingList<EstateEntryVM>();
-            Title.Add(new EstateEntryVM(null, true));
+            var rows = AgricultureEstateBehavior.VillageLands.Values
+                .Where(land => land.OwnedPlots > 0 || land.OwnedUndevelopedPlots > 0)
+                .Select(land => new EstateEntryVM(land))
+                .ToList();
+            this._totals = EstateLedger.Totals(rows.Select(row => row.Entry));
             this.Estates = new MBBindingList<EstateEntryVM>();
-            foreach (KeyValuePair<Settlement, VillageLand> villageLand in AgricultureEstateBehavior.VillageLands)
-            {
-                VillageLand land = villageLand.Value;
-                if (land.OwnedPlots > 0 || land.OwnedUndevelopedPlots > 0)
-                    Estates.Add(new EstateEntryVM(land, false));
-            }
+            this.Fill(rows);
         }
 
-        /// <summary>Rebuilds the rows sorted by SortType; choosing the same column again reverses the order.</summary>
-        public void sort()
-        {
-            Estates.Clear();
-            List<EstateEntryVM> estateEntryVmList = new List<EstateEntryVM>();
-            foreach (KeyValuePair<Settlement, VillageLand> villageLand in AgricultureEstateBehavior.VillageLands)
-            {
-                VillageLand land = villageLand.Value;
-                if (land.OwnedPlots > 0 || land.OwnedUndevelopedPlots > 0)
-                    estateEntryVmList.Add(new EstateEntryVM(land, false));
-            }
-            estateEntryVmList.Sort(new Comparison<EstateEntryVM>(Compare));
-            if (_currentSort == SortType)
-                estateEntryVmList.Reverse();
-            _currentSort = SortType;
-            foreach (EstateEntryVM estateEntryVm in estateEntryVmList)
-                Estates.Add(estateEntryVm);
-        }
+        /// <summary>One row per estate where the player owns any plot, in the chosen order.</summary>
+        [DataSourceProperty]
+        public MBBindingList<EstateEntryVM> Estates { get; }
 
-        /// <summary>Compares two rows by the current SortType. Numbers sort largest first.</summary>
-        private static int Compare(EstateEntryVM x, EstateEntryVM y)
-        {
-            if (x == null || x._village_land == null)
-                return -1;
-            if (y == null || y._village_land == null)
-                return 1;
-            switch (SortType)
-            {
-                case "Current Project":
-                    return string.Compare(x._village_land.CurrentProjectL18N.ToString(), y._village_land.CurrentProjectL18N.ToString());
-                case "Current Project Progress":
-                    return IntCompare(x._village_land.ProjectProgress, y._village_land.ProjectProgress);
-                case "Last Day Income":
-                    return IntCompare(x._village_land.LastDayIncome, y._village_land.LastDayIncome);
-                case "Owned Plots":
-                    return IntCompare(x._village_land.OwnedPlots, y._village_land.OwnedPlots);
-                case "Owned Undeveloped Plots":
-                    return IntCompare(x._village_land.OwnedUndevelopedPlots, y._village_land.OwnedUndevelopedPlots);
-                case "Primary Production":
-                    return string.Compare((x._village_land?.Village?.VillageType.PrimaryProduction.Name ?? new TextObject("")).ToString(), (y._village_land?.Village?.VillageType.PrimaryProduction.Name ?? new TextObject("")).ToString());
-                case "Slaves":
-                    return IntCompare(x._village_land.Prisoners.TotalManCount, y._village_land.Prisoners.TotalManCount);
-                case "Stockpile":
-                    return IntCompare(EstateOutput.CountStored(x._village_land), EstateOutput.CountStored(y._village_land));
-                case "Village Name":
-                    return string.Compare(x._village_land?.Village?.Name.ToString(), y._village_land?.Village?.Name.ToString());
-                default:
-                    return 0;
-            }
-        }
+        /// <summary>Whether the player owns land anywhere.</summary>
+        [DataSourceProperty]
+        public bool HasEstates => this._totals.Estates > 0;
 
-        /// <summary>Compares two numbers so that the larger one comes first.</summary>
-        private static int IntCompare(int x, int y)
-        {
-            if (y > x)
-                return 1;
-            return x > y ? -1 : 0;
-        }
+        /// <summary>Whether the empty-ledger message shows.</summary>
+        [DataSourceProperty]
+        public bool HasNoEstates => !this.HasEstates;
+
+        // ---- Texts -------------------------------------------------------------------------------
+
+        [DataSourceProperty]
+        public string TitleText => new TextObject("{=agricultureestate_ledger_title}Estate Ledger").ToString();
+        [DataSourceProperty]
+        public string HintText => new TextObject("{=agricultureestate_ledger_hint}Click an estate to open its Land Management.").ToString();
+        [DataSourceProperty]
+        public string EmptyText => new TextObject("{=agricultureestate_ledger_empty}You do not own land in any village yet. Buy plots from a village's Land Management to start an estate.").ToString();
+        [DataSourceProperty]
+        public string CloseString => new TextObject("{=agricultureestate_ui_close}Close").ToString();
+
+        [DataSourceProperty]
+        public string EstateHeader => new TextObject("{=agricultureestate_ledger_col_estate}Estate").ToString();
+        [DataSourceProperty]
+        public string LandHeader => new TextObject("{=agricultureestate_ledger_col_land}Plots").ToString();
+        [DataSourceProperty]
+        public string WorkersHeader => new TextObject("{=agricultureestate_slaves}Slaves").ToString();
+        [DataSourceProperty]
+        public string StockpileHeader => new TextObject("{=agricultureestate_stockpile}Stockpile").ToString();
+        [DataSourceProperty]
+        public string IncomeHeader => new TextObject("{=agricultureestate_last_day_income}Last Day Income").ToString();
+        [DataSourceProperty]
+        public string IncomeColumnHeader => new TextObject("{=agricultureestate_ledger_col_income}Income").ToString();
+        [DataSourceProperty]
+        public string ProjectHeader => new TextObject("{=agricultureestate_ledger_col_project}Project").ToString();
+
+        // ---- Totals ------------------------------------------------------------------------------
+
+        [DataSourceProperty]
+        public string EstatesTotalLabel => new TextObject("{=agricultureestate_ledger_total_estates}Estates").ToString();
+        [DataSourceProperty]
+        public string EstatesTotalText => this._totals.Estates.ToString();
+        [DataSourceProperty]
+        public string LandTotalLabel => new TextObject("{=agricultureestate_ledger_total_plots}Plots").ToString();
+        [DataSourceProperty]
+        public string LandTotalText => this._totals.OwnedUndevelopedPlots > 0
+            ? new TextObject("{=agricultureestate_ledger_total_plots_value}{PLOTS} (+{UNDEVELOPED})")
+                .SetTextVariable("PLOTS", this._totals.OwnedPlots)
+                .SetTextVariable("UNDEVELOPED", this._totals.OwnedUndevelopedPlots).ToString()
+            : this._totals.OwnedPlots.ToString();
+        [DataSourceProperty]
+        public string WorkersTotalText => $"{this._totals.Workers} / {this._totals.WorkerCapacity}";
+        [DataSourceProperty]
+        public string StockpileTotalText => $"{this._totals.Stored} / {this._totals.StorageCapacity}";
+        [DataSourceProperty]
+        public string IncomeTotalText => this._totals.LastDayIncome.ToString();
+        [DataSourceProperty]
+        public string ProjectsTotalLabel => new TextObject("{=agricultureestate_ledger_total_projects}Projects").ToString();
+        [DataSourceProperty]
+        public string ProjectsTotalText => this._totals.ActiveProjects.ToString();
+
+        // ---- Sorting -----------------------------------------------------------------------------
+
+        [DataSourceProperty]
+        public int EstateSortState => this.StateOf(LedgerColumn.Estate);
+        [DataSourceProperty]
+        public int LandSortState => this.StateOf(LedgerColumn.Land);
+        [DataSourceProperty]
+        public int WorkersSortState => this.StateOf(LedgerColumn.Workers);
+        [DataSourceProperty]
+        public int StockpileSortState => this.StateOf(LedgerColumn.Stockpile);
+        [DataSourceProperty]
+        public int IncomeSortState => this.StateOf(LedgerColumn.Income);
+        [DataSourceProperty]
+        public int ProjectSortState => this.StateOf(LedgerColumn.Project);
+
+        [DataSourceProperty]
+        public bool IsEstateSortSelected => _sortColumn == LedgerColumn.Estate;
+        [DataSourceProperty]
+        public bool IsLandSortSelected => _sortColumn == LedgerColumn.Land;
+        [DataSourceProperty]
+        public bool IsWorkersSortSelected => _sortColumn == LedgerColumn.Workers;
+        [DataSourceProperty]
+        public bool IsStockpileSortSelected => _sortColumn == LedgerColumn.Stockpile;
+        [DataSourceProperty]
+        public bool IsIncomeSortSelected => _sortColumn == LedgerColumn.Income;
+        [DataSourceProperty]
+        public bool IsProjectSortSelected => _sortColumn == LedgerColumn.Project;
+
+        public void ExecuteSortByEstate() => this.SortBy(LedgerColumn.Estate);
+        public void ExecuteSortByLand() => this.SortBy(LedgerColumn.Land);
+        public void ExecuteSortByWorkers() => this.SortBy(LedgerColumn.Workers);
+        public void ExecuteSortByStockpile() => this.SortBy(LedgerColumn.Stockpile);
+        public void ExecuteSortByIncome() => this.SortBy(LedgerColumn.Income);
+        public void ExecuteSortByProject() => this.SortBy(LedgerColumn.Project);
 
         /// <summary>Closes the ledger.</summary>
         public void Close() => EstateScreenController.DeleteVMLayer2();
 
-        /// <summary>Asks the player which column to sort by, then sorts.</summary>
-        public void Sort()
+        private int StateOf(LedgerColumn column) =>
+            _sortColumn != column ? Unsorted : _sortAscending ? Ascending : Descending;
+
+        /// <summary>Sorts by a column; choosing the sorted column again reverses the order.</summary>
+        private void SortBy(LedgerColumn column)
         {
-            List<InquiryElement> inquiryElementList = new List<InquiryElement>
+            _sortAscending = _sortColumn == column ? !_sortAscending : EstateLedger.DefaultAscending(column);
+            _sortColumn = column;
+            this.Fill(this.Estates.ToList());
+            foreach (string name in new[] { "Estate", "Land", "Workers", "Stockpile", "Income", "Project" })
             {
-                new InquiryElement("Current Project Progress", new TextObject("{=agricultureestate_current_project_progress}Current Project Progress").ToString(), null),
-                new InquiryElement("Current Project", new TextObject("{=agricultureestate_current_project}Current Project").ToString(), null),
-                new InquiryElement("Primary Production", new TextObject("{=agricultureestate_primary_production}Primary Production").ToString(), null),
-                new InquiryElement("Stockpile", new TextObject("{=agricultureestate_stockpile}Stockpile").ToString(), null),
-                new InquiryElement("Slaves", new TextObject("{=agricultureestate_slaves}Slaves").ToString(), null),
-                new InquiryElement("Last Day Income", new TextObject("{=agricultureestate_last_day_income}Last Day Income").ToString(), null),
-                new InquiryElement("Owned Undeveloped Plots", new TextObject("{=agricultureestate_owned_undev_plots}Owned Undeveloped Plots").ToString(), null),
-                new InquiryElement("Owned Plots", new TextObject("{=agricultureestate_owned_plots}Owned Plots").ToString(), null),
-                new InquiryElement("Village Name", new TextObject("{=agricultureestate_village_name}Village Name").ToString(), null)
-            };
-            MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(
-                new TextObject("{=agricultureestate_ui_sort_by}Sort by").ToString(),
-                "",
-                inquiryElementList,
-                true,
-                minSelectableOptionCount: 1,
-                maxSelectableOptionCount: 1,
-                affirmativeText: new TextObject("{=agricultureestate_ui_continue}Continue").ToString(),
-                negativeText: "",
-                negativeAction: null, 
-                affirmativeAction: (args =>
-                {
-                    List<InquiryElement> source = args;
-                    if (source != null && !(source).Any())
-                        return;
-                    InformationManager.HideInquiry();
-                    SortType = (args).Select(element => element?.Identifier.ToString() ?? "").First<string>();
-                    if (EstateScreenController.estateListVM == null)
-                        return;
-                    EstateScreenController.estateListVM.sort();
-                })), false);
+                this.OnPropertyChanged(name + "SortState");
+                this.OnPropertyChanged("Is" + name + "SortSelected");
+            }
+        }
+
+        private void Fill(List<EstateEntryVM> rows)
+        {
+            List<EstateEntryVM> sorted = EstateLedger.Sort(rows, row => row.Entry, _sortColumn, _sortAscending);
+            this.Estates.Clear();
+            foreach (EstateEntryVM row in sorted)
+                this.Estates.Add(row);
         }
     }
 }

@@ -1,76 +1,137 @@
 using AgricultureEstate.Domain;
-using TaleWorlds.Core;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
 namespace AgricultureEstate
 {
-    /// <summary>One row of the estate ledger (EstateTuple.xml): an estate's figures, or the column headings when it is the title row.</summary>
+    /// <summary>One estate row of the ledger (EstateTuple.xml). Clicking it opens that estate's Land Management.</summary>
     public class EstateEntryVM : ViewModel
     {
-        /// <summary>The estate shown; null for the title row.</summary>
-        public VillageLand? _village_land;
-        private bool _is_title;
+        /// <summary>Inner width of the workers and stockpile bars in EstateTuple.xml.</summary>
+        private const float CapacityBarWidth = 148f;
 
-        /// <summary>Creates a ledger row for an estate, or the heading row when Title is true.</summary>
-        public EstateEntryVM(VillageLand? land, bool Title)
+        /// <summary>Inner width of the project bar in EstateTuple.xml.</summary>
+        private const float ProjectBarWidth = 188f;
+
+        private readonly VillageLand _village_land;
+
+        /// <summary>Creates the row for an estate.</summary>
+        public EstateEntryVM(VillageLand land)
         {
             this._village_land = land;
-            this._is_title = Title;
+            this.Entry = CreateEntry(land);
         }
 
-        /// <summary>Village name, or the column heading.</summary>
-        public string Name => this._is_title ? new TextObject("{=agricultureestate_estate_village}Village").ToString() : (this._village_land?.Village?.Name ?? new TextObject("")).ToString();
+        /// <summary>The estate's figures, used for sorting and totals.</summary>
+        public LedgerEntry Entry { get; }
 
-        /// <summary>Owned developed plots, or the column heading.</summary>
-        public string OwnedPlots => this._is_title ? new TextObject("{=agricultureestate_owned_plots}Owned Plots").ToString() : this._village_land?.OwnedPlots.ToString() ?? new TextObject("").ToString();
+        /// <summary>Reads an estate's figures from the game.</summary>
+        internal static LedgerEntry CreateEntry(VillageLand land)
+        {
+            bool hasProject = land.CurrentProject != EstateProjects.None;
+            return new LedgerEntry
+            {
+                Name = land.Village?.Name?.ToString() ?? "",
+                OwnedPlots = land.OwnedPlots,
+                OwnedUndevelopedPlots = land.OwnedUndevelopedPlots,
+                Workers = land.Prisoners.TotalManCount,
+                WorkerCapacity = EstateLedger.WorkerCapacity(land.OwnedPlots),
+                Stored = EstateOutput.CountStored(land),
+                StorageCapacity = land.StorageCapacity,
+                LastDayIncome = land.LastDayIncome,
+                HasProject = hasProject,
+                ProjectProgress = hasProject ? land.ProjectProgress : 0,
+                QueuedProjects = land.ProjectQueue?.Count ?? 0
+            };
+        }
 
-        /// <summary>Owned undeveloped plots, or the column heading.</summary>
-        public string OwnedUndevelopedPlots => this._is_title ? new TextObject("{=agricultureestate_owned_undev_plots}Owned Undeveloped Plots").ToString() : this._village_land?.OwnedUndevelopedPlots.ToString() ?? new TextObject("").ToString();
+        /// <summary>Village name.</summary>
+        [DataSourceProperty]
+        public string Name => this.Entry.Name;
 
-        /// <summary>Yesterday's income, or the column heading.</summary>
-        public string LastDayIncome => this._is_title ? new TextObject("{=agricultureestate_last_day_income}Last Day Income").ToString() : this._village_land?.LastDayIncome.ToString() ?? new TextObject("").ToString();
+        /// <summary>The village's main good.</summary>
+        [DataSourceProperty]
+        public string ProductionText => this._village_land.Village?.VillageType?.PrimaryProduction?.Name?.ToString() ?? "";
 
-        /// <summary>Prisoners over capacity ("12/30"), or the column heading.</summary>
-        public string Slaves
+        /// <summary>Thumbnail picture for the village's culture, the same one Land Management shows.</summary>
+        [DataSourceProperty]
+        public string SettlementImageID => LandManagementVM.VillageImageFor(this._village_land);
+
+        /// <summary>Owned developed plots.</summary>
+        [DataSourceProperty]
+        public string PlotsText => this.Entry.OwnedPlots.ToString();
+
+        /// <summary>"+4 undeveloped", or empty when the estate has none.</summary>
+        [DataSourceProperty]
+        public string UndevelopedText => this.Entry.OwnedUndevelopedPlots <= 0
+            ? ""
+            : new TextObject("{=agricultureestate_ledger_undeveloped_count}+{COUNT} undeveloped")
+                .SetTextVariable("COUNT", this.Entry.OwnedUndevelopedPlots).ToString();
+
+        /// <summary>Slaves over capacity, "37 / 120".</summary>
+        [DataSourceProperty]
+        public string WorkersText => $"{this.Entry.Workers} / {this.Entry.WorkerCapacity}";
+
+        /// <summary>Fill width of the workers bar.</summary>
+        [DataSourceProperty]
+        public float WorkersFillWidth => CapacityBarWidth * EstateLedger.Ratio(this.Entry.Workers, this.Entry.WorkerCapacity);
+
+        /// <summary>Stored goods over capacity, "210 / 500".</summary>
+        [DataSourceProperty]
+        public string StockpileText => $"{this.Entry.Stored} / {this.Entry.StorageCapacity}";
+
+        /// <summary>Fill width of the stockpile bar.</summary>
+        [DataSourceProperty]
+        public float StockpileFillWidth => CapacityBarWidth * EstateLedger.Ratio(this.Entry.Stored, this.Entry.StorageCapacity);
+
+        /// <summary>Whether the estate sells its production to the village market.</summary>
+        [DataSourceProperty]
+        public bool SellsToMarket => this._village_land.SellToMarket;
+
+        /// <summary>Yesterday's income.</summary>
+        [DataSourceProperty]
+        public string IncomeText => this.Entry.LastDayIncome.ToString();
+
+        /// <summary>Whether a project is running.</summary>
+        [DataSourceProperty]
+        public bool HasProject => this.Entry.HasProject;
+
+        /// <summary>Running project's name, or "Idle".</summary>
+        [DataSourceProperty]
+        public string ProjectText => this.Entry.HasProject
+            ? this._village_land.CurrentProjectL18N.ToString()
+            : new TextObject("{=agricultureestate_ledger_idle}Idle").ToString();
+
+        /// <summary>Fill width of the project bar.</summary>
+        [DataSourceProperty]
+        public float ProjectFillWidth => ProjectBarWidth * EstateLedger.Ratio(this.Entry.ProjectProgress, EstateConfiguration.ProjectDurationHours);
+
+        /// <summary>Days left on the running project and queued projects, e.g. "6 days left · 2 queued".</summary>
+        [DataSourceProperty]
+        public string ProjectDetailText
         {
             get
             {
-                if (this._is_title)
-                    return new TextObject("{=agricultureestate_slaves}Slaves").ToString();
-                return $"{_village_land?.Prisoners.TotalManCount ?? 0}/{(_village_land?.OwnedPlots ?? 0) * 10}";
+                string queued = this.Entry.QueuedProjects <= 0
+                    ? ""
+                    : new TextObject("{=agricultureestate_ledger_queued}{COUNT} queued")
+                        .SetTextVariable("COUNT", this.Entry.QueuedProjects).ToString();
+                if (!this.Entry.HasProject)
+                    return queued;
+                int daysLeft = EstateLedger.DaysLeft(this.Entry.ProjectProgress, EstateConfiguration.ProjectDurationHours);
+                string left = daysLeft <= 1
+                    ? new TextObject("{=agricultureestate_ledger_day_left}1 day left").ToString()
+                    : new TextObject("{=agricultureestate_ledger_days_left}{DAYS} days left").SetTextVariable("DAYS", daysLeft).ToString();
+                return queued.Length == 0 ? left : left + ", " + queued;
             }
         }
-
-        /// <summary>Stockpiled goods over capacity, or the column heading.</summary>
-        public string Stockpile
-        {
-            get
-            {
-                if (this._is_title)
-                    return new TextObject("{=agricultureestate_stockpile}Stockpile").ToString();
-                return _village_land is null ? "" : $"{EstateOutput.CountStored(_village_land)}/{_village_land.StorageCapacity}";
-            }
-        }
-
-        /// <summary>The village's main good, or the column heading.</summary>
-        public string PrimaryProduction => this._is_title ? new TextObject("{=agricultureestate_primary_production}Primary Production").ToString() : (_village_land?.Village?.VillageType.PrimaryProduction.Name ?? new TextObject("")).ToString();
-
-        /// <summary>The running project, or the column heading.</summary>
-        public string CurrentProject => this._is_title ? new TextObject("{=agricultureestate_current_project}Current Project").ToString() : _village_land?.CurrentProjectL18N.ToString() ?? "";
-
-        /// <summary>Hours done over the project duration, or the column heading.</summary>
-        public string CurrentProjectProgress => this._is_title ? new TextObject("{=agricultureestate_current_project_progress}Current Project Progress").ToString()             : this._village_land is null || this._village_land.CurrentProject == EstateProjects.None
-                ? "0/0"
-                : this._village_land.ProjectProgress.ToString() + "/" + EstateConfiguration.ProjectDurationHours;
 
         /// <summary>Closes the ledger and opens Land Management for this estate.</summary>
-        public void Click()
+        public void ExecuteOpen()
         {
             EstateScreenController.DeleteVMLayer();
             EstateScreenController.DeleteVMLayer2();
             EstateScreenController.CreateVMLayer(this._village_land);
-            //Campaign.Current.EncyclopediaManager.GoToLink(_village_land?.Village?.Settlement.EncyclopediaLink);
         }
     }
 }
