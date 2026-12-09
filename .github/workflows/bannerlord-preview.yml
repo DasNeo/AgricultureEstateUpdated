@@ -5,7 +5,7 @@ name: 3. Publish version PR preview
 on:
   workflow_run:
     # Must match the `name:` of these workflows exactly.
-    workflows: ['1. Create version PR', '2. Refresh version PR / build PRs']
+    workflows: ['1. Create version PR', '2. Refresh version PRs / build PRs']
     types: [completed]
   # Removes previews of closed PRs. GitHub blocks pull_request_target on public
   # repositories by default, so closed PRs are found by a daily sweep instead.

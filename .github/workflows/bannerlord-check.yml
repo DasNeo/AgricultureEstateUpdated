@@ -1,4 +1,4 @@
-name: 2. Refresh version PR / build PRs
+name: 2. Refresh version PRs / build PRs
 
 on:
   pull_request:
@@ -6,8 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: 'Existing version-update PR to update from the default branch, rebuild, and preview (e.g. 18)'
+        description: 'Version PR to update from the default branch, rebuild, and preview (e.g. 18), or "all" for every open version PR'
         required: true
+        default: all
         type: string
 
 permissions:
@@ -15,9 +16,35 @@ permissions:
   pull-requests: read
 
 jobs:
+  refresh-all:
+    # Starts this workflow once per open version PR, exactly like starting each by hand.
+    # It only starts runs; it never merges, publishes, or releases anything itself.
+    name: Start a refresh of every open version PR
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.pr_number == 'all' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Start one refresh run per PR
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: ./scripts/Start-VersionPrRefresh.ps1 -Workflow bannerlord-check.yml
+
   sync:
     name: Update PR from the default branch
-    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.pr_number != 'all' &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
