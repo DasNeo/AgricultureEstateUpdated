@@ -11,7 +11,15 @@ on:
   # repositories by default, so closed PRs are found by a daily sweep instead.
   schedule:
     - cron: '23 4 * * *'
+  # Without input: the same sweep, now. With a run ID: publish that run's build. Workflow 2
+  # uses this for runs started by "all", which do not trigger workflow_run.
   workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: 'Run ID of a successful version-PR build to publish (leave empty to remove previews of closed PRs)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -21,18 +29,51 @@ permissions:
 jobs:
   identify:
     if: >-
-      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && inputs.source_run_id != '' &&
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
     runs-on: ubuntu-latest
+    # Covers waiting for a requested build run to finish.
+    timeout-minutes: 15
     outputs:
       number: ${{ steps.metadata.outputs.number }}
+      run_id: ${{ steps.source.outputs.run_id }}
     steps:
+      - name: Resolve the source build run
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+          REQUESTED_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          if [ "$EVENT_NAME" = workflow_run ]; then
+            echo "run_id=$WORKFLOW_RUN_ID" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          case "$REQUESTED_RUN_ID" in
+            ''|*[!0-9]*) echo '::error::source_run_id must be a workflow run ID.'; exit 1 ;;
+          esac
+          # A requested run is usually still finishing its last job. The publisher
+          # validates its workflow, event, branch and repository before using it.
+          for attempt in $(seq 1 60); do
+            state=$(gh api "repos/$GH_REPO/actions/runs/$REQUESTED_RUN_ID" --jq '.status + " " + (.conclusion // "")')
+            case "$state" in
+              'completed success') echo "run_id=$REQUESTED_RUN_ID" >> "$GITHUB_OUTPUT"; exit 0 ;;
+              completed*) echo "::error::Run $REQUESTED_RUN_ID did not succeed ($state); nothing to publish."; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Timed out waiting for run $REQUESTED_RUN_ID to finish."
+          exit 1
       - name: Look for a successful preview artifact
         id: artifact
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ID: ${{ steps.source.outputs.run_id }}
         run: |
           id=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" \
             --jq '.artifacts[] | select(.name == "pr-preview" and .expired == false) | .id')
@@ -41,7 +82,7 @@ jobs:
         if: steps.artifact.outputs.exists == 'true'
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ steps.source.outputs.run_id }}
           name: pr-preview
           path: preview
       - name: Read PR number without executing artifact contents
@@ -79,7 +120,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ needs.identify.outputs.run_id }}
           name: pr-preview
           path: preview
       - name: Publish, update, or remove the PR prerelease
@@ -89,12 +130,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ needs.identify.outputs.number }}
-          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
+          SOURCE_RUN_ID: ${{ needs.identify.outputs.run_id }}
         run: ./scripts/Manage-Prerelease.ps1 -PullRequestNumber $env:PR_NUMBER -RunId $env:SOURCE_RUN_ID -ArtifactDirectory preview
 
   find-stale:
     # Daily (or manual) sweep for previews whose PR is no longer open.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.source_run_id == '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -146,7 +189,7 @@ jobs:
     # Decide before the approval gate whether this game version is mirrored at all,
     # so unmapped versions never ask for an approval.
     needs: [identify, manage]
-    if: github.event_name == 'workflow_run' && needs.manage.outputs.published == 'true'
+    if: needs.manage.outputs.published == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
