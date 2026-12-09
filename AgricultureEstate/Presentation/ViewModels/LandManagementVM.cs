@@ -37,24 +37,21 @@ namespace AgricultureEstate
         public LandManagementVM(VillageLand villageLand)
         {
             this._village_land = villageLand;
-            this.setVillageIcon();
+            this.SettlementImageID = VillageImageFor(villageLand);
         }
 
-        /// <summary>Picks the screen's background picture from the village's culture.</summary>
-        private void setVillageIcon()
+        /// <summary>Returns the village picture for an estate's culture; also used by the ledger rows.</summary>
+        internal static string VillageImageFor(VillageLand? land)
         {
-            if (_village_land?.Village?.Settlement.Culture.StringId == "sturgia")
-                SettlementImageID = "gui_bg_village_sturgia_t";
-            else if (_village_land?.Village?.Settlement.Culture.StringId == "vlandia")
-                SettlementImageID = "gui_bg_village_vlanda_t";
-            else if (_village_land?.Village?.Settlement.Culture.StringId == "khuzait")
-                SettlementImageID = "gui_bg_village_khuzait_t";
-            else if (_village_land?.Village?.Settlement.Culture.StringId == "aserai")
-                SettlementImageID = "gui_bg_village_aserai_t";
-            else if (_village_land?.Village?.Settlement.Culture.StringId == "battania")
-                SettlementImageID = "gui_bg_village_battania_t";
-            else
-                SettlementImageID = "gui_bg_village_empire_t";
+            switch (land?.Village?.Settlement?.Culture?.StringId)
+            {
+                case "sturgia": return "gui_bg_village_sturgia_t";
+                case "vlandia": return "gui_bg_village_vlanda_t";
+                case "khuzait": return "gui_bg_village_khuzait_t";
+                case "aserai": return "gui_bg_village_aserai_t";
+                case "battania": return "gui_bg_village_battania_t";
+                default: return "gui_bg_village_empire_t";
+            }
         }
 
         /// <summary>Whether produced goods are sold to the village market instead of stockpiled.</summary>

@@ -74,8 +74,9 @@ dotnet build AgricultureEstate.sln -c Debug -p:Platform=x64 -p:DeployToGame=true
 - Mod version appears in both `AgricultureEstate/AgricultureEstate.csproj` (`<Version>`) and `_Module/SubModule.xml` (`v`-prefixed). Keep them in sync if bumping.
 
 ## CI / release (summary — details in docs/BUILDING.md)
-- `Prepare Bannerlord update PR` (manual) creates a `codex/bannerlord-<version>-…` branch that only pins `BannerlordVersion.props`. Keep that branch name — the preview and release workflows key off the `codex/bannerlord-` prefix.
-- `Check Bannerlord compatibility` builds/tests every PR (only when `BannerlordVersion.props` exists) and publishes a rolling `pr-<n>-preview` prerelease for version PRs.
+- Workflows are numbered by stage; their files keep the old `bannerlord-*.yml` names (scripts and the Nexus build number depend on them), and `3.`'s `workflow_run` list must match the `name:` of 1 and 2.
+- `1. Create version PR` (manual) creates a `codex/bannerlord-<version>-…` branch that only pins `BannerlordVersion.props`. Keep that branch name — the preview and release workflows key off the `codex/bannerlord-` prefix.
+- `2. Refresh version PRs / build PRs` builds/tests every PR and, via `3. Publish version PR preview`, publishes a rolling `pr-<n>-preview` prerelease for version PRs (only when `BannerlordVersion.props` exists). Run 2 manually (input `all`, or one PR number) to refresh the open version PRs from `master`; it is never started automatically for that, by design. A daily run of 3 removes previews of closed PRs; `pull_request_target` is blocked on this public repo, so don't use it.
 - Each published preview can be mirrored to a Nexus Mods file. The upload is mapped by game version in `.github/nexus-files.json` and runs only after approval in the `nexus` environment.
 - Merging a version PR that changed `BannerlordVersion.props` publishes a release from the merge commit.
 - Workflow actions are pinned to commit SHAs; build jobs are read-only and privileged jobs run default-branch code only. Preserve both when editing workflows.
