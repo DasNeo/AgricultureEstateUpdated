@@ -110,9 +110,12 @@ namespace AgricultureEstate
             RefreshVillageIconsOnGrowthToggle();
             if (CoopIntegration.IsGuest)
                 return;
-            foreach (VillageEstate estate in Estates.Values)
-                estate.ApplyPlotAvailabilitySettings();
-            _simulation.HourlyTick();
+            EstateNetwork.DuringHourlySimulation(() =>
+            {
+                foreach (VillageEstate estate in Estates.Values)
+                    estate.ApplyPlotAvailabilitySettings();
+                _simulation.HourlyTick();
+            });
         }
 
         // "Estate village growth" value the village map icons were drawn with; null until the first tick.

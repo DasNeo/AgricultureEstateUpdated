@@ -1,3 +1,4 @@
+using AgricultureEstate.Application;
 using AgricultureEstate.Application.Multiplayer;
 using AgricultureEstate.Domain;
 using AgricultureEstate.l18n;
@@ -35,11 +36,8 @@ namespace AgricultureEstate
     /// </remarks>
     internal class LandManagementVM : ViewModel
     {
-        private int PlotBuyPrice => EstateConfiguration.PlotBuyPrice;
-        private int PlotSellPrice => EstateConfiguration.PlotSellPrice;
-        private int UndevelopedPlotBuyPrice => EstateConfiguration.UndevelopedPlotBuyPrice;
-        private int UndevelopedPlotSellPrice => EstateConfiguration.UndevelopedPlotSellPrice;
-        private int ProjectCost => EstateConfiguration.ProjectCost;
+        private const string WaitingForPrices = "{=agricultureestate_coop_waiting_for_prices}Waiting for the host's estate prices.";
+        private EstatePrices? Prices => IsGuest ? EstateNetwork.HostPrices : EstateComposition.CurrentPrices();
         private string? _settlementImageID;
         private OwnerEstate _village_land;
         private readonly Settlement? _settlement;
@@ -53,11 +51,12 @@ namespace AgricultureEstate
             this._village_land = villageLand;
             this._settlement = villageLand.Village?.Settlement;
             this.SettlementImageID = VillageImageFor(villageLand);
-            if (CoopIntegration.IsGuest)
-            {
-                EstateNetwork.GuestEstatesChanged += OnGuestEstatesChanged;
-                Send(new EstateRequest { Kind = EstateRequestKind.Refresh });
-            }
+        }
+
+        internal void StartGuestSync()
+        {
+            EstateNetwork.GuestEstatesChanged += OnGuestEstatesChanged;
+            Send(new EstateRequest { Kind = EstateRequestKind.WatchVillage });
         }
 
         /// <inheritdoc />
@@ -65,6 +64,8 @@ namespace AgricultureEstate
         {
             base.OnFinalize();
             EstateNetwork.GuestEstatesChanged -= OnGuestEstatesChanged;
+            if (IsGuest)
+                EstateNetwork.Request(new EstateRequest { Kind = EstateRequestKind.WatchVillage });
         }
 
         private static bool IsGuest => CoopIntegration.IsGuest;
@@ -91,23 +92,45 @@ namespace AgricultureEstate
         /// Runs an action on this estate: sent to the host on a Coop guest, run at once otherwise, with a
         /// message if it is refused.
         /// </summary>
-        private void Send(EstateRequest request)
+        private bool Send(EstateRequest request)
         {
             if (string.IsNullOrEmpty(request.SettlementId))
                 request.SettlementId = _settlement?.StringId ?? "";
             if (IsGuest)
             {
-                EstateNetwork.Request(request);
-                return;
+                if (request.Kind is EstateRequestKind.BuyPlot or EstateRequestKind.SellPlot or EstateRequestKind.StartProject)
+                {
+                    if (Prices is not EstatePrices prices)
+                    {
+                        ShowMessage(WaitingForPrices);
+                        return false;
+                    }
+                    request.QuotedPrice = request.PriceAt(prices, HasContractors);
+                }
+                if (EstateNetwork.Request(request))
+                    return true;
+                ShowMessage("{=agricultureestate_coop_request_unavailable}The estate request could not be sent to the host.");
+                return false;
             }
             string? ownerId = AgricultureEstateBehavior.LocalOwnerId;
             if (ownerId == null)
-                return;
+                return false;
             EstateActions.Outcome outcome = EstateActions.Execute(ownerId, Hero.MainHero, request);
             EstateResultMessages.Show(outcome.Error, outcome.Result);
             Reload();
             RefreshAll();
+            return outcome.Succeeded;
         }
+
+        private static bool HasContractors => IsGuest
+            ? EstateNetwork.HostHasContractors
+            : Hero.MainHero.GetPerkValue(DefaultPerks.Steward.Contractors);
+
+        private static void ShowMessage(string text) =>
+            InformationManager.DisplayMessage(new InformationMessage(new TextObject(text).ToString()));
+
+        private void ShowPriceHint(Func<EstatePrices, string> format) =>
+            MBInformationManager.ShowHint(Prices is EstatePrices prices ? format(prices) : new TextObject(WaitingForPrices).ToString());
 
         /// <summary>Returns the village picture for an estate's culture; also used by the ledger rows.</summary>
         internal static string VillageImageFor(OwnerEstate? land)
@@ -218,8 +241,9 @@ namespace AgricultureEstate
         {
             get
             {
-                int cost = EstateEconomy.CalculateProjectCost(ProjectCost,
-                    Hero.MainHero.GetPerkValue(DefaultPerks.Steward.Contractors));
+                if (Prices is not EstatePrices prices)
+                    return new TextObject(WaitingForPrices).ToString();
+                int cost = EstateEconomy.CalculateProjectCost(prices.ProjectCost, HasContractors);
                 return new TextObject("{=agricultureestate_ui_upgrade_cost}{COST} gold")
                     .SetTextVariable("COST", cost.ToString()).ToString();
             }
@@ -377,7 +401,7 @@ namespace AgricultureEstate
         /// <summary>
         /// Opens the party screen to move prisoners between the player's party and the estate. Shift-click
         /// instead moves as many eligible prisoners as fit straight into the estate. On a Coop guest the
-        /// party screen edits copies of the party's rosters and only the estate's new roster is sent.
+        /// party screen edits copies and the estate request applies both sides of the transfer.
         /// </summary>
         public void ManageSlaves()
         {
@@ -391,9 +415,19 @@ namespace AgricultureEstate
                 try
                 {
                     TroopRoster dummyTroopRoster = CopyRoster(_village_land.Prisoners);
-                    // A guest's own rosters change only on the host; see ManageDone.
-                    TroopRoster rightMembers = IsGuest ? CopyRoster(PartyBase.MainParty.MemberRoster) : PartyBase.MainParty.MemberRoster;
-                    TroopRoster rightPrisoners = IsGuest ? CopyRoster(PartyBase.MainParty.PrisonRoster) : PartyBase.MainParty.PrisonRoster;
+                    bool coopTransfer = IsGuest || CoopSession.IsActive;
+                    TroopRoster rightMembers = coopTransfer ? CopyRoster(PartyBase.MainParty.MemberRoster) : PartyBase.MainParty.MemberRoster;
+                    TroopRoster rightPrisoners = coopTransfer ? CopyRoster(PartyBase.MainParty.PrisonRoster) : PartyBase.MainParty.PrisonRoster;
+                    if (coopTransfer)
+                    {
+                        List<RosterEntry> original = EstateActions.PrisonerSnapshot(dummyTroopRoster);
+                        EstatePartyScreenPatch.Register(partyScreenLogic, edited => Send(new EstateRequest
+                        {
+                            Kind = EstateRequestKind.SetPrisoners,
+                            OriginalPrisoners = original,
+                            Prisoners = EstateActions.PrisonerSnapshot(edited)
+                        }));
+                    }
 
                     PartyScreenLogicInitializationData initializationData = new PartyScreenLogicInitializationData()
                     {
@@ -417,12 +451,12 @@ namespace AgricultureEstate
                         PartyPresentationCancelButtonActivateDelegate = null,
                         PartyPresentationCancelButtonDelegate = null,
                         IsDismissMode = true,
-                        IsTroopUpgradesDisabled = false,
+                        IsTroopUpgradesDisabled = coopTransfer,
                         Header = new TextObject("{=agricultureestate_ui_manage_slaves}Manage Slaves"),
                         PartyScreenClosedDelegate = null,
                         TransferHealthiesGetWoundedsFirst = false,
                         ShowProgressBar = false,
-                        MemberTransferState = PartyScreenLogic.TransferState.Transferable,
+                        MemberTransferState = coopTransfer ? PartyScreenLogic.TransferState.NotTransferable : PartyScreenLogic.TransferState.Transferable,
                         PrisonerTransferState = PartyScreenLogic.TransferState.Transferable,
                         AccompanyingTransferState = PartyScreenLogic.TransferState.NotTransferable,
                         PartyScreenMode = PartyScreenHelper.PartyScreenMode.PrisonerManage
@@ -430,6 +464,8 @@ namespace AgricultureEstate
                     partyScreenLogic.Initialize(initializationData);
                     PartyState state = Game.Current.GameStateManager.CreateState<PartyState>();
                     state.PartyScreenLogic = partyScreenLogic;
+                    if (coopTransfer)
+                        state.PartyScreenMode = PartyScreenHelper.PartyScreenMode.PrisonerManage;
                     state.Initialize();
                     Game.Current.GameStateManager.PushState(state);
                 }
@@ -471,19 +507,6 @@ namespace AgricultureEstate
                     new KeyValuePair<string, string?>("SLAVE_CAPACITY", (_village_land.OwnedPlots * 10).ToString())).ToString()));
                 return false;
             }
-            if (IsGuest)
-            {
-                // The host moves the difference between the estate and the guest's party.
-                Send(new EstateRequest
-                {
-                    Kind = EstateRequestKind.SetPrisoners,
-                    Prisoners = leftPrisonRoster.GetTroopRoster()
-                        .Where(element => element.Character != null && element.Number > 0)
-                        .Select(element => new RosterEntry(element.Character.StringId, element.Number, element.WoundedNumber))
-                        .ToList()
-                });
-                return true;
-            }
             // Copy: the party screen owns leftPrisonRoster and may keep using it after closing.
             this._village_land.Prisoners = CopyRoster(leftPrisonRoster);
             AgricultureEstateBehavior.Register(_village_land);
@@ -500,20 +523,49 @@ namespace AgricultureEstate
             return copy;
         }
 
-        /// <summary>
-        /// Opens the stockpile as a stash. Shift-click instead moves all stockpiled goods into the player's
-        /// inventory. A Coop guest has no stash (it would change only the guest's copy): any click withdraws all.
-        /// </summary>
+        /// <summary>Opens the stash or the guest stockpile picker. Shift-click withdraws all goods.</summary>
         public void ManageStockpile()
         {
-            if (IsShiftDown() || IsGuest)
-            {
+            if (IsShiftDown())
                 Send(new EstateRequest { Kind = EstateRequestKind.WithdrawStockpile });
-            }
+            else if (IsGuest)
+                OpenGuestStockpile();
             else
-            {
                 InventoryScreenHelper.OpenScreenAsStash(this._village_land.Stockpile);
+        }
+
+        private void OpenGuestStockpile()
+        {
+            var items = _village_land.Stockpile
+                .Where(element => element.EquipmentElement.Item != null && element.Amount > 0)
+                .GroupBy(element => element.EquipmentElement.Item)
+                .OrderBy(group => group.Key.Name.ToString())
+                .Select(group =>
+                {
+                    int count = group.Sum(element => element.Amount);
+                    string label = new TextObject("{=agricultureestate_coop_stockpile_stack}{ITEM} × {COUNT}")
+                        .SetTextVariable("ITEM", group.Key.Name).SetTextVariable("COUNT", count).ToString();
+                    return new InquiryElement(new RosterEntry(group.Key.StringId, count), label, null, true, "");
+                }).ToList();
+
+            if (items.Count == 0)
+            {
+                ShowMessage("{=agricultureestate_coop_stockpile_empty}The stockpile is empty.");
+                return;
             }
+            MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(
+                StockpileTitle, new TextObject("{=agricultureestate_coop_stockpile_pick}Select the stacks to withdraw.").ToString(),
+                items, true, 1, items.Count, new TextObject("{=agricultureestate_coop_stockpile_withdraw}Withdraw").ToString(),
+                new TextObject("{=agricultureestate_ui_close}Close").ToString(),
+                selected =>
+                {
+                    if (selected.Count > 0)
+                        Send(new EstateRequest
+                        {
+                            Kind = EstateRequestKind.WithdrawStockpile,
+                            StockpileItems = selected.Select(entry => (RosterEntry)entry.Identifier).ToList()
+                        });
+                }, _ => { }));
         }
 
         /// <summary>Buys one developed plot.</summary>
@@ -567,27 +619,27 @@ namespace AgricultureEstate
         public void ExecuteBeginUndevelopedPlotsHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_land_needs_clearing}Land that needs to be cleared before it can be put to use").ToString());
 
         /// <summary>Tooltip: developed plot buy price.</summary>
-        public void ExecuteBeginBuyPlotHint() => MBInformationManager.ShowHint(
+        public void ExecuteBeginBuyPlotHint() => ShowPriceHint(prices =>
             Localization.SetTextVariables("{=agricultureestate_hint_buy_land}Buy for {PLOT_BUY_PRICE}{GOLD_ICON} gold",
-                new KeyValuePair<string, string?>("PLOT_BUY_PRICE", PlotBuyPrice.ToString()),
+                new KeyValuePair<string, string?>("PLOT_BUY_PRICE", prices.PlotBuyPrice.ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString());
 
         /// <summary>Tooltip: developed plot sell price.</summary>
-        public void ExecuteBeginSellPlotHint() => MBInformationManager.ShowHint(
+        public void ExecuteBeginSellPlotHint() => ShowPriceHint(prices =>
             Localization.SetTextVariables("{=agricultureestate_hint_sell_land}Sell for {PLOT_SELL_PRICE}{GOLD_ICON} gold",
-                new KeyValuePair<string, string?>("PLOT_SELL_PRICE", PlotSellPrice.ToString()),
+                new KeyValuePair<string, string?>("PLOT_SELL_PRICE", prices.PlotSellPrice.ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString());
 
         /// <summary>Tooltip: undeveloped plot buy price.</summary>
-        public void ExecuteBeginBuyUndevelopedPlotHint() => MBInformationManager.ShowHint(
+        public void ExecuteBeginBuyUndevelopedPlotHint() => ShowPriceHint(prices =>
             Localization.SetTextVariables("{=agricultureestate_hint_buy_undev_land}Buy for {PLOT_UNDEV_BUY_PRICE}{GOLD_ICON} gold",
-                new KeyValuePair<string, string?>("PLOT_UNDEV_BUY_PRICE", UndevelopedPlotBuyPrice.ToString()),
+                new KeyValuePair<string, string?>("PLOT_UNDEV_BUY_PRICE", prices.UndevelopedPlotBuyPrice.ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString());
 
         /// <summary>Tooltip: undeveloped plot sell price.</summary>
-        public void ExecuteBeginSellUndevelopedPlotHint() => MBInformationManager.ShowHint(
+        public void ExecuteBeginSellUndevelopedPlotHint() => ShowPriceHint(prices =>
             Localization.SetTextVariables("{=agricultureestate_hint_sell_undev_land}Sell for {PLOT_UNDEV_SELL_PRICE}{GOLD_ICON} gold",
-                new KeyValuePair<string, string?>("PLOT_UNDEV_SELL_PRICE", UndevelopedPlotSellPrice.ToString()),
+                new KeyValuePair<string, string?>("PLOT_UNDEV_SELL_PRICE", prices.UndevelopedPlotSellPrice.ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString());
 
         /// <summary>Tooltip: which prisoners can work, capacity, and the Shift-click deposit.</summary>
@@ -639,9 +691,9 @@ namespace AgricultureEstate
         public void ExecuteBeginSellToMarketHint() => MBInformationManager.ShowHint(new TextObject("{=agricultureestate_hint_sell_goods_to_village}Goods produce can be set to be automatically sold to the village market.\nBe aware that the village market tends to pay less for goods than town markets\nClick to turn {STATUS}").SetTextVariable("STATUS", (this.SellToMarket ? new TextObject("{=agricultureestate_off}Off").ToString() : new TextObject("{=agricultureestate_on}On").ToString())).ToString());
 
         /// <summary>Tooltip: Land Clearance cost and duration, plus its growth bonus when Estate village growth is on.</summary>
-        public void ExecuteBeginLandClearanceHint() => MBInformationManager.ShowHint(
+        public void ExecuteBeginLandClearanceHint() => ShowPriceHint(prices =>
             Localization.SetTextVariables("{=agricultureestate_hint_land_clearing}Land Clearance will convert 1 owned undeveloped plot into a normal plot\nCost: {LAND_CLEARING_COST}{GOLD_ICON}\nTime: {PROJECT_DURATION_HOURS} hours",
-                new KeyValuePair<string, string?>("LAND_CLEARING_COST", (EstateEconomy.CalculateProjectCost(ProjectCost, Hero.MainHero.GetPerkValue(DefaultPerks.Steward.Contractors))).ToString()),
+                new KeyValuePair<string, string?>("LAND_CLEARING_COST", EstateEconomy.CalculateProjectCost(prices.ProjectCost, HasContractors).ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null),
                 new KeyValuePair<string, string?>("PROJECT_DURATION_HOURS", EstateConfiguration.ProjectDurationHours.ToString())).ToString()
             + (EstateConfiguration.EnableVillageGrowth
@@ -649,16 +701,16 @@ namespace AgricultureEstate
                 : ""));
 
         /// <summary>Tooltip: Increase Patrols effect, cost and duration.</summary>
-        public void ExecuteBeginPatrolsHint() => MBInformationManager.ShowHint(
+        public void ExecuteBeginPatrolsHint() => ShowPriceHint(prices =>
             Localization.SetTextVariables("{=agricultureestate_hint_patrol_upgrade}Increasing patrol decreases escape chance by 0.5% and revolt risk by 0.1% per level.  This Upgrade can be done a max of 8 times\nCost: {PATROL_UPGRADE_COST}{GOLD_ICON}\nTime: {PROJECT_DURATION_HOURS} hours",
-                new KeyValuePair<string, string?>("PATROL_UPGRADE_COST", (EstateEconomy.CalculateProjectCost(ProjectCost, Hero.MainHero.GetPerkValue(DefaultPerks.Steward.Contractors))).ToString()),
+                new KeyValuePair<string, string?>("PATROL_UPGRADE_COST", EstateEconomy.CalculateProjectCost(prices.ProjectCost, HasContractors).ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null),
                 new KeyValuePair<string, string?>("PROJECT_DURATION_HOURS", EstateConfiguration.ProjectDurationHours.ToString())).ToString());
 
         /// <summary>Tooltip: Expand Storehouse effect, cost and duration.</summary>
-        public void ExecuteBeginStorehouseHint() => MBInformationManager.ShowHint(
+        public void ExecuteBeginStorehouseHint() => ShowPriceHint(prices =>
             Localization.SetTextVariables("{=agricultureestate_hint_storehouse_upgrade}Expanding Storehouse increases storage capacity by 500\nCost: {STOREHOUSE_UPGRADE_COST}{GOLD_ICON}\nTime: {PROJECT_DURATION_HOURS} hours",
-                new KeyValuePair<string, string?>("STOREHOUSE_UPGRADE_COST", (EstateEconomy.CalculateProjectCost(ProjectCost, Hero.MainHero.GetPerkValue(DefaultPerks.Steward.Contractors))).ToString()),
+                new KeyValuePair<string, string?>("STOREHOUSE_UPGRADE_COST", EstateEconomy.CalculateProjectCost(prices.ProjectCost, HasContractors).ToString()),
                 new KeyValuePair<string, string?>("GOLD_ICON", null),
                 new KeyValuePair<string, string?>("PROJECT_DURATION_HOURS", EstateConfiguration.ProjectDurationHours.ToString())).ToString());
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AgricultureEstate.Domain;
 
 namespace AgricultureEstate.Application.Multiplayer
 {
@@ -35,8 +36,11 @@ namespace AgricultureEstate.Application.Multiplayer
         /// </summary>
         SetPrisoners = 8,
 
-        /// <summary>Move every stockpiled good into the player's party inventory.</summary>
-        WithdrawStockpile = 9
+        /// <summary>Move the selected stockpile amounts, or all goods for an empty selection.</summary>
+        WithdrawStockpile = 9,
+
+        /// <summary>Watch one village's shared estate state. An empty village ID stops watching.</summary>
+        WatchVillage = 10
     }
 
     /// <summary>
@@ -66,8 +70,30 @@ namespace AgricultureEstate.Application.Multiplayer
         /// <summary>For toggles: apply to every estate of the player instead of one.</summary>
         public bool AllEstates { get; set; }
 
+        /// <summary>The price shown to the guest for a plot trade or project.</summary>
+        public int? QuotedPrice { get; set; }
+
+        /// <summary>For <see cref="EstateRequestKind.SetPrisoners"/>: the estate roster when editing began.</summary>
+        public List<RosterEntry> OriginalPrisoners { get; set; } = new List<RosterEntry>();
+
         /// <summary>For <see cref="EstateRequestKind.SetPrisoners"/>: the estate's prisoners as they should be.</summary>
         public List<RosterEntry> Prisoners { get; set; } = new List<RosterEntry>();
+
+        /// <summary>For <see cref="EstateRequestKind.WithdrawStockpile"/>: item amounts to take.</summary>
+        public List<RosterEntry> StockpileItems { get; set; } = new List<RosterEntry>();
+
+        /// <summary>Returns the gold this request would spend or receive, if any.</summary>
+        public int? PriceAt(EstatePrices prices, bool contractors) => Kind switch
+        {
+            EstateRequestKind.BuyPlot => Undeveloped ? prices.UndevelopedPlotBuyPrice : prices.PlotBuyPrice,
+            EstateRequestKind.SellPlot => Undeveloped ? prices.UndevelopedPlotSellPrice : prices.PlotSellPrice,
+            EstateRequestKind.StartProject => EstateEconomy.CalculateProjectCost(prices.ProjectCost, contractors),
+            _ => null
+        };
+
+        /// <summary>Whether the request accepts the current price, or needs no quote.</summary>
+        public bool AcceptsPrice(EstatePrices prices, bool contractors) =>
+            PriceAt(prices, contractors) is not int price || QuotedPrice == price;
     }
 
     /// <summary>One troop or item kind in a roster, by its game object string ID.</summary>

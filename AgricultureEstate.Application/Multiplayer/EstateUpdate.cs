@@ -15,7 +15,13 @@ namespace AgricultureEstate.Application.Multiplayer
         UnknownVillage = 2,
 
         /// <summary>The request was malformed or asked for something not allowed.</summary>
-        InvalidRequest = 3
+        InvalidRequest = 3,
+
+        PrisonersChanged = 4,
+        PartyPrisonerCapacityExceeded = 5,
+        PriceChanged = 6,
+        StockpileChanged = 7,
+        EstatePrisonerCapacityExceeded = 8
     }
 
     /// <summary>
@@ -33,6 +39,12 @@ namespace AgricultureEstate.Application.Multiplayer
 
         /// <summary>The result of the request if it ran.</summary>
         public EstateCommandResult Result { get; set; }
+
+        /// <summary>Current plot and project prices configured on the host.</summary>
+        public EstatePrices Prices { get; set; } = new EstatePrices();
+
+        /// <summary>Whether this owner receives the host's Contractors discount.</summary>
+        public bool HasContractors { get; set; }
 
         /// <summary>Every estate the player holds, complete: estates missing here are gone.</summary>
         public List<OwnerEstateSnapshot> Estates { get; set; } = new List<OwnerEstateSnapshot>();

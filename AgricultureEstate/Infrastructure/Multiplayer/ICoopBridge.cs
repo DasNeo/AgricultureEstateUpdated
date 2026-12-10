@@ -28,7 +28,7 @@ namespace AgricultureEstate
         bool TryGetControllerId(Hero hero, out string controllerId);
 
         /// <summary>Sends an encoded estate request from this guest to the host.</summary>
-        void SendToHost(byte[] data);
+        bool SendToHost(byte[] data);
 
         /// <summary>Sends an encoded estate update from the host to one guest, if they are connected.</summary>
         /// <returns>Whether the guest was connected.</returns>

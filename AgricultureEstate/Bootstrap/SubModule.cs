@@ -25,6 +25,7 @@ namespace AgricultureEstate
                 return;
             // Drop estates left from an earlier game this session; loading or the host fills them again.
             AgricultureEstateBehavior.Estates.Clear();
+            EstateNetwork.Reset();
             CoopIntegration.OnGameStart();
             ((CampaignGameStarter)gameStarterObject).AddBehavior(new AgricultureEstateBehavior());
         }

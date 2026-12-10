@@ -106,8 +106,8 @@ namespace AgricultureEstate.Tests
         [Fact]
         public void BothNativeSaleEntryPointsArePatched()
         {
-            Assert.Equal("ApplyForAllPrisoners", typeof(SellPrisonersPatch).GetCustomAttribute<HarmonyLib.HarmonyPatch>()!.Method);
-            Assert.Equal("ApplyForSelectedPrisoners", typeof(SellSelectedPrisonersPatch).GetCustomAttribute<HarmonyLib.HarmonyPatch>()!.Method);
+            Assert.Equal("ApplyForAllPrisoners", typeof(SellPrisonersPatch).GetCustomAttribute<HarmonyLib.HarmonyPatch>()!.info.methodName);
+            Assert.Equal("ApplyForSelectedPrisoners", typeof(SellSelectedPrisonersPatch).GetCustomAttribute<HarmonyLib.HarmonyPatch>()!.info.methodName);
         }
 
         [Fact]

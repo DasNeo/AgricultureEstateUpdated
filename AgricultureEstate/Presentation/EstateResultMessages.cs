@@ -18,6 +18,11 @@ namespace AgricultureEstate
                 EstateRequestError.UnknownPlayer => "{=agricultureestate_coop_unknown_player}The host doesn't know your character yet. Try again in a moment",
                 EstateRequestError.UnknownVillage => "{=agricultureestate_coop_unknown_village}The host doesn't know this village",
                 EstateRequestError.InvalidRequest => "{=agricultureestate_coop_invalid_request}The host refused this estate change",
+                EstateRequestError.PrisonersChanged => "{=agricultureestate_coop_prisoners_changed}The prisoners changed while you were editing. Reopen the prisoner screen and try again.",
+                EstateRequestError.PartyPrisonerCapacityExceeded => "{=agricultureestate_coop_party_prisoner_capacity}Your party has no room for all the prisoners you selected.",
+                EstateRequestError.EstatePrisonerCapacityExceeded => "{=agricultureestate_coop_estate_prisoner_capacity}The estate has no room for all the prisoners you selected.",
+                EstateRequestError.PriceChanged => "{=agricultureestate_coop_price_changed}The estate price changed. Check the current price and try again.",
+                EstateRequestError.StockpileChanged => "{=agricultureestate_coop_stockpile_changed}The selected goods are no longer available. Reopen the stockpile and try again.",
                 _ => result switch
                 {
                     EstateCommandResult.NotEnoughGold => "{=agricultureestate_not_enough_gold}Not enough gold",

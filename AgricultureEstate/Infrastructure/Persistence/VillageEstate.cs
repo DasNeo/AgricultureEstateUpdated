@@ -135,6 +135,11 @@ namespace AgricultureEstate
             OtherOwnersPatrolProjects = CountPatrolProjectsExcept(forOwnerId)
         };
 
+        /// <summary>Fields that can affect another owner's view of this village.</summary>
+        internal (int Available, int Undeveloped, int Patrol, int Starting, int Owned, int PatrolProjects) SharedState() =>
+            (_available_plots, _available_undeveloped_plots, _patrol_level, _applied_plot_setting,
+                _owners.Values.Sum(owner => owner.OwnedPlots), CountPatrolProjectsExcept(""));
+
         /// <summary>Copies the host's view of this village into a Coop guest's copy.</summary>
         internal void ApplySnapshot(AgricultureEstate.Application.Multiplayer.VillageEstateSnapshot snapshot)
         {

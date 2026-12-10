@@ -17,7 +17,7 @@ namespace AgricultureEstate.Application.Multiplayer
     public static class EstateMessageCodec
     {
         /// <summary>The wire format version; bump on any change to the layout.</summary>
-        public const byte FormatVersion = 1;
+        public const byte FormatVersion = 2;
 
         private const byte RequestTag = 1;
         private const byte UpdateTag = 2;
@@ -37,6 +37,9 @@ namespace AgricultureEstate.Application.Multiplayer
                 WriteString(writer, request.Project);
                 writer.Write(request.Value);
                 writer.Write(request.AllEstates);
+                writer.Write(request.QuotedPrice ?? -1);
+                WriteRoster(writer, request.OriginalPrisoners);
+                WriteRoster(writer, request.StockpileItems);
                 WriteRoster(writer, request.Prisoners);
             });
         }
@@ -52,6 +55,12 @@ namespace AgricultureEstate.Application.Multiplayer
                 writer.Write((byte)(update.AnsweredRequest ?? EstateRequestKind.Refresh));
                 writer.Write((byte)update.Error);
                 writer.Write((int)update.Result);
+                writer.Write(update.Prices.PlotBuyPrice);
+                writer.Write(update.Prices.PlotSellPrice);
+                writer.Write(update.Prices.UndevelopedPlotBuyPrice);
+                writer.Write(update.Prices.UndevelopedPlotSellPrice);
+                writer.Write(update.Prices.ProjectCost);
+                writer.Write(update.HasContractors);
                 WriteList(writer, update.Estates, WriteEstate);
                 WriteList(writer, update.Villages, WriteVillage);
                 WriteList(writer, update.Notices, WriteNotice);
@@ -70,6 +79,9 @@ namespace AgricultureEstate.Application.Multiplayer
                 Project = ReadString(reader),
                 Value = reader.ReadBoolean(),
                 AllEstates = reader.ReadBoolean(),
+                QuotedPrice = ReadQuote(reader),
+                OriginalPrisoners = ReadRoster(reader),
+                StockpileItems = ReadRoster(reader),
                 Prisoners = ReadRoster(reader)
             };
             return request;
@@ -86,11 +98,36 @@ namespace AgricultureEstate.Application.Multiplayer
                 AnsweredRequest = answers ? kind : (EstateRequestKind?)null,
                 Error = ReadEnum<EstateRequestError>(reader.ReadByte()),
                 Result = ReadEnum<EstateCommandResult>(reader.ReadInt32()),
+                Prices = new EstatePrices
+                {
+                    PlotBuyPrice = ReadPrice(reader),
+                    PlotSellPrice = ReadPrice(reader),
+                    UndevelopedPlotBuyPrice = ReadPrice(reader),
+                    UndevelopedPlotSellPrice = ReadPrice(reader),
+                    ProjectCost = ReadPrice(reader)
+                },
+                HasContractors = reader.ReadBoolean(),
                 Estates = ReadList(reader, ReadEstate),
                 Villages = ReadList(reader, ReadVillage),
                 Notices = ReadList(reader, ReadNotice)
             };
         });
+
+        private static int? ReadQuote(BinaryReader reader)
+        {
+            int amount = reader.ReadInt32();
+            if (amount < -1)
+                throw new FormatException("Estate message has an invalid price quote.");
+            return amount == -1 ? (int?)null : amount;
+        }
+
+        private static int ReadPrice(BinaryReader reader)
+        {
+            int amount = reader.ReadInt32();
+            if (amount < 0)
+                throw new FormatException("Estate message has an invalid price.");
+            return amount;
+        }
 
         private static byte[] Write(byte tag, Action<BinaryWriter> body)
         {

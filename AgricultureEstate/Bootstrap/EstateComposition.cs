@@ -14,15 +14,17 @@ namespace AgricultureEstate
         /// Creates the commands for one estate, paid by <paramref name="owner"/> (the estate owner's hero),
         /// using the current settings' prices. Cheap to create; callers make a new one per command.
         /// </summary>
-        public static EstateManagement CreateManagement(OwnerEstate land, Hero owner) => new EstateManagement(
-            new OwnerEstateStore(land), new BannerlordEstateAccount(land, owner), new EstatePrices
-            {
-                PlotBuyPrice = EstateConfiguration.PlotBuyPrice,
-                PlotSellPrice = EstateConfiguration.PlotSellPrice,
-                UndevelopedPlotBuyPrice = EstateConfiguration.UndevelopedPlotBuyPrice,
-                UndevelopedPlotSellPrice = EstateConfiguration.UndevelopedPlotSellPrice,
-                ProjectCost = EstateConfiguration.ProjectCost
-            });
+        public static EstateManagement CreateManagement(OwnerEstate land, Hero owner, EstatePrices prices) =>
+            new EstateManagement(new OwnerEstateStore(land), new BannerlordEstateAccount(land, owner), prices);
+
+        internal static EstatePrices CurrentPrices() => new EstatePrices
+        {
+            PlotBuyPrice = EstateConfiguration.PlotBuyPrice,
+            PlotSellPrice = EstateConfiguration.PlotSellPrice,
+            UndevelopedPlotBuyPrice = EstateConfiguration.UndevelopedPlotBuyPrice,
+            UndevelopedPlotSellPrice = EstateConfiguration.UndevelopedPlotSellPrice,
+            ProjectCost = EstateConfiguration.ProjectCost
+        };
 
         /// <summary>
         /// Creates the commands for one estate that move no gold: cancelling and advancing projects and

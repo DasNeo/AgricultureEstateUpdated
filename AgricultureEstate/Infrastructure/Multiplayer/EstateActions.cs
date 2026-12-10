@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using AgricultureEstate.Application;
@@ -48,7 +47,7 @@ namespace AgricultureEstate
         /// stockpile transfers use the owner hero's party. A changed estate is registered so it is
         /// simulated and saved.
         /// </summary>
-        public static Outcome Execute(string ownerId, Hero owner, EstateRequest request)
+        public static Outcome Execute(string ownerId, Hero owner, EstateRequest request, bool requirePriceQuote = false)
         {
             if (request.Kind == EstateRequestKind.Refresh)
                 return Outcome.Success;
@@ -64,25 +63,35 @@ namespace AgricultureEstate
             Settlement? settlement = Settlement.Find(request.SettlementId);
             if (settlement?.Village == null)
                 return new Outcome(EstateRequestError.UnknownVillage);
-            OwnerEstate land = AgricultureEstateBehavior.FindOrPreviewEstate(settlement, ownerId);
+            EstatePrices prices = EstateComposition.CurrentPrices();
+            bool contractors = request.Kind == EstateRequestKind.StartProject && owner.GetPerkValue(DefaultPerks.Steward.Contractors);
+            if (requirePriceQuote && !request.AcceptsPrice(prices, contractors))
+                return new Outcome(EstateRequestError.PriceChanged);
 
-            Outcome outcome = Run(land, owner, request);
+            OwnerEstate land = AgricultureEstateBehavior.FindOrPreviewEstate(settlement, ownerId);
+            var sharedBefore = land.Shared.SharedState();
+
+            Outcome outcome = Run(land, owner, request, prices, contractors);
             if (outcome.Succeeded)
+            {
                 AgricultureEstateBehavior.Register(land);
+                if (land.Shared.SharedState() != sharedBefore)
+                    EstateNetwork.SendVillageChanges(new[] { settlement }, exceptGuest: ownerId);
+            }
             return outcome;
         }
 
-        private static Outcome Run(OwnerEstate land, Hero owner, EstateRequest request)
+        private static Outcome Run(OwnerEstate land, Hero owner, EstateRequest request, EstatePrices prices, bool contractors)
         {
             switch (request.Kind)
             {
                 case EstateRequestKind.BuyPlot:
-                    return Ran(EstateComposition.CreateManagement(land, owner).BuyPlot(request.Undeveloped));
+                    return Ran(EstateComposition.CreateManagement(land, owner, prices).BuyPlot(request.Undeveloped));
                 case EstateRequestKind.SellPlot:
-                    return Ran(EstateComposition.CreateManagement(land, owner).SellPlot(request.Undeveloped));
+                    return Ran(EstateComposition.CreateManagement(land, owner, prices).SellPlot(request.Undeveloped));
                 case EstateRequestKind.StartProject:
-                    return Ran(EstateComposition.CreateManagement(land, owner).StartProject(request.Project,
-                        owner.GetSkillValue(DefaultSkills.Steward), owner.GetPerkValue(DefaultPerks.Steward.Contractors)));
+                    return Ran(EstateComposition.CreateManagement(land, owner, prices).StartProject(request.Project,
+                        owner.GetSkillValue(DefaultSkills.Steward), contractors));
                 case EstateRequestKind.CancelProject:
                     EstateComposition.CreateManagement(land).CancelProject();
                     return Outcome.Success;
@@ -97,15 +106,12 @@ namespace AgricultureEstate
                     return Outcome.Success;
                 case EstateRequestKind.SetPrisoners:
                     return PartyOf(land, owner) is MobileParty party
-                        ? SetPrisoners(land, owner, party.PrisonRoster, request.Prisoners)
+                        ? SetPrisoners(land, owner, party, request)
                         : Outcome.Invalid;
                 case EstateRequestKind.WithdrawStockpile:
                     if (PartyOf(land, owner) is not MobileParty receiver)
                         return Outcome.Invalid;
-                    foreach (ItemRosterElement element in land.Stockpile)
-                        receiver.ItemRoster.AddToCounts(element.EquipmentElement, element.Amount);
-                    land.Stockpile = new ItemRoster();
-                    return Outcome.Success;
+                    return WithdrawStockpile(land.Stockpile, receiver.ItemRoster, request.StockpileItems);
                 default:
                     return Outcome.Invalid;
             }
@@ -124,56 +130,51 @@ namespace AgricultureEstate
                 land.BuySlaves = request.Value;
         }
 
-        /// <summary>
-        /// Makes the estate's prisoners match <paramref name="desired"/> by moving the difference between
-        /// the estate and the owner's party: the result of a guest's party screen. Refused as a whole if
-        /// any troop is unknown or listed twice, can't work an estate, isn't in the party, or the estate
-        /// would hold more than its plots allow. Moved troops keep their wounds; healthy ones move first.
-        /// </summary>
-        private static Outcome SetPrisoners(OwnerEstate land, Hero owner, TroopRoster party, IReadOnlyList<RosterEntry> desired)
+        private static Outcome SetPrisoners(OwnerEstate land, Hero owner, MobileParty party, EstateRequest request)
         {
-            var target = new Dictionary<CharacterObject, int>();
-            foreach (RosterEntry entry in desired)
-            {
-                CharacterObject? character = MBObjectManager.Instance.GetObject<CharacterObject>(entry.Id);
-                if (character == null || target.ContainsKey(character))
-                    return Outcome.Invalid;
-                if (entry.Count > 0)
-                    target.Add(character, entry.Count);
-            }
-            if (target.Values.Sum() > land.OwnedPlots * 10)
-                return Ran(EstateCommandResult.PrisonerCapacityExceeded);
+            TroopRoster partyPrisoners = party.PrisonRoster;
+            EstateRequestError error = EstatePrisonerEdit.Plan(request.OriginalPrisoners, PrisonerSnapshot(land.Prisoners),
+                request.Prisoners, PrisonerSnapshot(partyPrisoners), land.OwnedPlots * 10, party.Party.PrisonerSizeLimit, out var changes);
+            if (error != EstateRequestError.None)
+                return new Outcome(error);
 
-            var changes = new List<(CharacterObject Character, int Delta)>();
-            foreach (CharacterObject character in target.Keys.Union(land.Prisoners.GetTroopRoster()
-                .Where(element => element.Character != null).Select(element => element.Character)))
+            var moves = new List<(CharacterObject Character, int Count, int Wounded)>();
+            foreach ((string id, int count, int wounded) in changes)
             {
-                int delta = (target.TryGetValue(character, out int wanted) ? wanted : 0) - land.Prisoners.GetTroopCount(character);
-                if (delta > 0 && (!EstatePrisonerTransfer.CanWorkEstate(character, owner) || party.GetTroopCount(character) < delta))
+                CharacterObject? character = MBObjectManager.Instance.GetObject<CharacterObject>(id);
+                if (character == null || ((wounded > 0 || count > wounded) && !EstatePrisonerTransfer.CanWorkEstate(character, owner)))
                     return Outcome.Invalid;
-                if (delta != 0)
-                    changes.Add((character, delta));
+                moves.Add((character, count, wounded));
             }
-
-            foreach ((CharacterObject character, int delta) in changes)
+            foreach ((CharacterObject character, int count, int wounded) in moves)
             {
-                if (delta > 0)
-                    MoveTroops(party, land.Prisoners, character, delta);
-                else
-                    MoveTroops(land.Prisoners, party, character, -delta);
+                partyPrisoners.AddToCounts(character, -count, false, -wounded, 0, true, -1);
+                land.Prisoners.AddToCounts(character, count, false, wounded, 0, true, -1);
             }
             return Outcome.Success;
         }
 
-        /// <summary>Moves troops of one kind between rosters, healthy ones first.</summary>
-        private static void MoveTroops(TroopRoster from, TroopRoster to, CharacterObject character, int count)
+        internal static List<RosterEntry> PrisonerSnapshot(TroopRoster roster) => roster.GetTroopRoster()
+            .Where(element => element.Character != null && element.Number > 0)
+            .Select(element => new RosterEntry(element.Character.StringId, element.Number, element.WoundedNumber))
+            .ToList();
+
+        private static Outcome WithdrawStockpile(ItemRoster stockpile, ItemRoster inventory, IReadOnlyList<RosterEntry> requested)
         {
-            int index = from.FindIndexOfTroop(character);
-            int wounded = index >= 0 ? from.GetElementWoundedNumber(index) : 0;
-            int healthy = from.GetTroopCount(character) - wounded;
-            int woundedMoved = Math.Min(wounded, Math.Max(0, count - healthy));
-            from.AddToCounts(character, -count, false, -woundedMoved, 0, true, -1);
-            to.AddToCounts(character, count, false, woundedMoved, 0, true, -1);
+            List<ItemRosterElement> stacks = stockpile
+                .Where(element => element.EquipmentElement.Item != null && element.Amount > 0).ToList();
+            List<RosterEntry> counts = stacks
+                .Select(stack => new RosterEntry(stack.EquipmentElement.Item.StringId, stack.Amount)).ToList();
+            EstateRequestError error = EstateStockpileWithdrawal.Plan(counts, requested, out var moves);
+            if (error != EstateRequestError.None)
+                return new Outcome(error);
+            foreach ((int stack, int count) in moves)
+            {
+                EquipmentElement item = stacks[stack].EquipmentElement;
+                stockpile.AddToCounts(item, -count);
+                inventory.AddToCounts(item, count);
+            }
+            return Outcome.Success;
         }
     }
 }

@@ -7,15 +7,6 @@ using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
 
-namespace HarmonyLib
-{
-    [AttributeUsage(AttributeTargets.Class)]
-    internal sealed class HarmonyPatch : Attribute
-    {
-        public string Method { get; }
-        public HarmonyPatch(Type type, string method) { Method = method; }
-    }
-}
 namespace AgricultureEstate
 {
     // Every owner's estate per village, in the order added.
@@ -26,6 +17,9 @@ namespace AgricultureEstate
     internal static class AgricultureEstateBehavior
     {
         public static readonly EstateTable Estates = new EstateTable();
+        public static string LocalOwnerId => "host";
+        public static IEnumerable<OwnerEstate> OwnedBy(string ownerId) =>
+            Estates.Select(pair => pair.Value).Where(estate => estate.OwnerId == ownerId);
         public static IReadOnlyList<OwnerEstate> EstatesIn(Settlement settlement) =>
             Estates.Where(pair => pair.Key == settlement).Select(pair => pair.Value).ToList();
     }
@@ -51,6 +45,7 @@ namespace AgricultureEstate
         public string OwnerId = "host";
         public bool BuySlaves;
         public int OwnedPlots;
+        public int OwnedUndevelopedPlots;
         public TroopRoster Prisoners = new TroopRoster();
     }
     internal static class EstateConfiguration { public static bool AllowAllPrisonersAsSlaves; }

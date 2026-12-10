@@ -19,16 +19,19 @@ namespace AgricultureEstate
         public static bool IsCoopLoaded => FindType("GameInterface", "GameInterface.ContainerProvider") != null;
 
         /// <summary>True when this game joined someone else's Coop session.</summary>
-        public static bool IsGuest => IsSessionActive() && !IsHost();
+        public static bool IsGuest => IsActive && !IsHost();
 
-        private static bool IsSessionActive()
+        public static bool IsActive
         {
-            MethodInfo? tryGetContainer = FindType("GameInterface", "GameInterface.ContainerProvider")
-                ?.GetMethod("TryGetContainer", BindingFlags.Public | BindingFlags.Static);
-            if (tryGetContainer == null)
-                return false;
-            object?[] args = { null };
-            return tryGetContainer.Invoke(null, args) is true;
+            get
+            {
+                MethodInfo? tryGetContainer = FindType("GameInterface", "GameInterface.ContainerProvider")
+                    ?.GetMethod("TryGetContainer", BindingFlags.Public | BindingFlags.Static);
+                if (tryGetContainer == null)
+                    return false;
+                object?[] args = { null };
+                return tryGetContainer.Invoke(null, args) is true;
+            }
         }
 
         private static bool IsHost() =>

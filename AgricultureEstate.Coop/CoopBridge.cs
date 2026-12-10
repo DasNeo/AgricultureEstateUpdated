@@ -78,10 +78,12 @@ namespace AgricultureEstate.Coop
         }
 
         /// <inheritdoc />
-        public void SendToHost(byte[] data)
+        public bool SendToHost(byte[] data)
         {
-            if (!ModInformation.IsServer && ContainerProvider.TryResolve(out INetwork network))
-                network.SendAll(new AgricultureEstateRequest { Data = data });
+            if (ModInformation.IsServer || !ContainerProvider.TryResolve(out INetwork network))
+                return false;
+            network.SendAll(new AgricultureEstateRequest { Data = data });
+            return true;
         }
 
         /// <inheritdoc />

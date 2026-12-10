@@ -5,6 +5,7 @@ using AgricultureEstate.Application;
 using AgricultureEstate.Application.Multiplayer;
 using AgricultureEstate.Domain;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Library;
 
@@ -28,22 +29,35 @@ namespace AgricultureEstate
         /// <summary>Receives Coop messages; kept here so Coop's weak subscriptions stay alive.</summary>
         internal static readonly ICoopMessageReceiver Receiver = new MessageReceiver();
 
+        private static readonly EstateVillageWatches VillageWatches = new EstateVillageWatches();
+
+        internal static EstatePrices? HostPrices { get; private set; }
+        internal static bool HostHasContractors { get; private set; }
+
+        internal static void Reset()
+        {
+            VillageWatches.Clear();
+            HostPrices = null;
+            HostHasContractors = false;
+        }
+
         /// <summary>On a guest: raised after the host's update replaced the guest's estates.</summary>
         public static event Action? GuestEstatesChanged;
 
         /// <summary>On a guest: sends a request to the host. Does nothing without a Coop adapter.</summary>
-        public static void Request(EstateRequest request)
+        public static bool Request(EstateRequest request)
         {
             ICoopBridge? bridge = CoopIntegration.Bridge;
             if (bridge == null || !CoopIntegration.IsGuest)
-                return;
+                return false;
             try
             {
-                bridge.SendToHost(EstateMessageCodec.Encode(request));
+                return bridge.SendToHost(EstateMessageCodec.Encode(request));
             }
             catch (Exception ex)
             {
                 EstateLog.Error($"Sending an estate request to the Coop host failed. Request: {request.Kind} {request.SettlementId}", ex);
+                return false;
             }
         }
 
@@ -59,9 +73,40 @@ namespace AgricultureEstate
                 return;
             foreach (string controllerId in bridge.ConnectedGuests)
             {
-                if (IsGuestOwnerId(controllerId) && AgricultureEstateBehavior.OwnedBy(controllerId).Any())
+                if (IsGuestOwnerId(controllerId))
                     SendUpdate(controllerId, new EstateUpdate(), null);
             }
+        }
+
+        /// <summary>Updates owners and guests with the changed village open.</summary>
+        internal static void SendVillageChanges(IReadOnlyCollection<Settlement> changed, string? exceptGuest = null)
+        {
+            ICoopBridge? bridge = CoopIntegration.Bridge;
+            if (bridge == null || CoopIntegration.IsGuest || changed.Count == 0)
+                return;
+
+            var ids = new HashSet<string>(changed.Select(settlement => settlement.StringId), StringComparer.Ordinal);
+            foreach (string guest in VillageWatches.Recipients(bridge.ConnectedGuests, ids,
+                guest => changed.Any(settlement => AgricultureEstateBehavior.TryGetEstate(settlement, guest, out _))))
+            {
+                if (guest != exceptGuest && IsGuestOwnerId(guest))
+                    SendUpdate(guest, new EstateUpdate(), null);
+            }
+        }
+
+        internal static void DuringHourlySimulation(Action simulate)
+        {
+            if (CoopIntegration.Bridge?.ConnectedGuests.Count is not > 0)
+            {
+                simulate();
+                return;
+            }
+
+            var before = AgricultureEstateBehavior.Estates.ToDictionary(entry => entry.Key, entry => entry.Value.SharedState());
+            simulate();
+            SendVillageChanges(AgricultureEstateBehavior.Estates
+                .Where(entry => !before.TryGetValue(entry.Key, out var previous) || entry.Value.SharedState() != previous)
+                .Select(entry => entry.Key).ToList());
         }
 
         /// <summary>Whether an ID can name a Coop guest's estates (not the host's, not empty).</summary>
@@ -76,6 +121,8 @@ namespace AgricultureEstate
                 return;
             try
             {
+                update.Prices = EstateComposition.CurrentPrices();
+                update.HasContractors = EstatePlayers.HeroOf(ownerId)?.GetPerkValue(DefaultPerks.Steward.Contractors) ?? false;
                 var villages = new Dictionary<Settlement, VillageEstate>();
                 foreach (KeyValuePair<Settlement, VillageEstate> entry in AgricultureEstateBehavior.Estates)
                 {
@@ -87,6 +134,9 @@ namespace AgricultureEstate
                 }
                 if (asked?.Village != null && !villages.ContainsKey(asked))
                     villages[asked] = AgricultureEstateBehavior.FindOrPreviewEstate(asked, ownerId).Shared;
+                if (VillageWatches.VillageOf(ownerId) is string watched && FindVillage(watched) is Settlement open
+                    && !villages.ContainsKey(open))
+                    villages[open] = AgricultureEstateBehavior.FindOrPreviewEstate(open, ownerId).Shared;
                 foreach (KeyValuePair<Settlement, VillageEstate> entry in villages)
                     update.Villages.Add(entry.Value.ToSnapshot(entry.Key.StringId, ownerId));
                 bridge.SendToGuest(ownerId, EstateMessageCodec.Encode(update));
@@ -117,7 +167,14 @@ namespace AgricultureEstate
             var update = new EstateUpdate { AnsweredRequest = request.Kind };
             Settlement? asked = string.IsNullOrEmpty(request.SettlementId) ? null : Settlement.Find(request.SettlementId);
             Hero? owner = EstatePlayers.HeroOf(controllerId);
-            if (owner == null)
+            if (request.Kind == EstateRequestKind.WatchVillage)
+            {
+                if (!string.IsNullOrEmpty(request.SettlementId) && asked?.Village == null)
+                    update.Error = EstateRequestError.UnknownVillage;
+                else
+                    VillageWatches.Set(controllerId, request.SettlementId);
+            }
+            else if (owner == null)
             {
                 update.Error = EstateRequestError.UnknownPlayer;
             }
@@ -125,7 +182,7 @@ namespace AgricultureEstate
             {
                 try
                 {
-                    EstateActions.Outcome outcome = EstateActions.Execute(controllerId, owner, request);
+                    EstateActions.Outcome outcome = EstateActions.Execute(controllerId, owner, request, requirePriceQuote: true);
                     update.Error = outcome.Error;
                     update.Result = outcome.Result;
                 }
@@ -157,6 +214,8 @@ namespace AgricultureEstate
                 return;
             }
 
+            HostPrices = update.Prices;
+            HostHasContractors = update.HasContractors;
             ApplyUpdate(ownerId, update);
             foreach (EstateNotice notice in update.Notices)
                 EstateNotices.ShowReceived(notice);

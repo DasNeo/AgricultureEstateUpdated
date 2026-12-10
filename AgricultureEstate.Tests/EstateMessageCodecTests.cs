@@ -20,6 +20,9 @@ namespace AgricultureEstate.Tests
                 Project = "Land Clearance",
                 Value = true,
                 AllEstates = true,
+                QuotedPrice = 800,
+                OriginalPrisoners = { new RosterEntry("looter", 3, 1) },
+                StockpileItems = { new RosterEntry("grain", 25) },
                 Prisoners = { new RosterEntry("looter", 5, 2), new RosterEntry("sea_raiders_bandit", 1) }
             };
 
@@ -31,6 +34,9 @@ namespace AgricultureEstate.Tests
             Assert.Equal(request.Project, decoded.Project);
             Assert.True(decoded.Value);
             Assert.True(decoded.AllEstates);
+            Assert.Equal(800, decoded.QuotedPrice);
+            Assert.Equal(3, Assert.Single(decoded.OriginalPrisoners).Count);
+            Assert.Equal(25, Assert.Single(decoded.StockpileItems).Count);
             Assert.Equal(2, decoded.Prisoners.Count);
             Assert.Equal("looter", decoded.Prisoners[0].Id);
             Assert.Equal(5, decoded.Prisoners[0].Count);
@@ -45,6 +51,12 @@ namespace AgricultureEstate.Tests
                 AnsweredRequest = EstateRequestKind.StartProject,
                 Error = EstateRequestError.None,
                 Result = EstateCommandResult.QueueFull,
+                HasContractors = true,
+                Prices = new EstatePrices
+                {
+                    PlotBuyPrice = 1700, PlotSellPrice = 400, UndevelopedPlotBuyPrice = 450,
+                    UndevelopedPlotSellPrice = 100, ProjectCost = 3210
+                },
                 Estates =
                 {
                     new OwnerEstateSnapshot
@@ -80,6 +92,12 @@ namespace AgricultureEstate.Tests
 
             Assert.Equal(EstateRequestKind.StartProject, decoded.AnsweredRequest);
             Assert.Equal(EstateCommandResult.QueueFull, decoded.Result);
+            Assert.Equal(1700, decoded.Prices.PlotBuyPrice);
+            Assert.Equal(400, decoded.Prices.PlotSellPrice);
+            Assert.Equal(450, decoded.Prices.UndevelopedPlotBuyPrice);
+            Assert.Equal(100, decoded.Prices.UndevelopedPlotSellPrice);
+            Assert.Equal(3210, decoded.Prices.ProjectCost);
+            Assert.True(decoded.HasContractors);
             OwnerEstateSnapshot estate = Assert.Single(decoded.Estates);
             Assert.Equal(3, estate.OwnedPlots);
             Assert.Equal(2, estate.OwnedUndevelopedPlots);
@@ -111,13 +129,14 @@ namespace AgricultureEstate.Tests
 
             Assert.Null(decoded.AnsweredRequest);
             Assert.Null(Assert.Single(decoded.Estates).LastDaySales);
+            Assert.Null(EstateMessageCodec.DecodeRequest(EstateMessageCodec.Encode(new EstateRequest())).QuotedPrice);
         }
 
         [Fact]
         public void RejectsAnotherFormatVersion()
         {
             byte[] data = EstateMessageCodec.Encode(new EstateRequest());
-            data[0] = EstateMessageCodec.FormatVersion + 1;
+            data[0] = EstateMessageCodec.FormatVersion - 1;
             Assert.Throws<FormatException>(() => EstateMessageCodec.DecodeRequest(data));
         }
 
