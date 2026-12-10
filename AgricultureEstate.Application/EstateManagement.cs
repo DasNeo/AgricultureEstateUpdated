@@ -116,7 +116,8 @@ namespace AgricultureEstate.Application
                 return EstateCommandResult.QueueFull;
             if (project == EstateProjects.LandClearance && estate.CountProjects(project) >= estate.OwnedUndevelopedPlots)
                 return EstateCommandResult.NotEnoughUndevelopedPlots;
-            if (project == EstateProjects.IncreasePatrols && estate.PatrolLevel + estate.CountProjects(project) >= EstateProjects.MaximumPatrolLevel)
+            if (project == EstateProjects.IncreasePatrols
+                && estate.PatrolLevel + estate.CountProjects(project) + estate.OtherOwnersPatrolProjects >= EstateProjects.MaximumPatrolLevel)
                 return EstateCommandResult.MaximumPatrolLevel;
 
             if (estate.CurrentProject == EstateProjects.None)

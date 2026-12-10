@@ -24,7 +24,7 @@ namespace AgricultureEstate
         }
 
         /// <summary>Returns the number of goods in the estate's stockpile.</summary>
-        public static int CountStored(VillageLand land)
+        public static int CountStored(OwnerEstate land)
         {
             int stored = 0;
             foreach (ItemRosterElement element in land.Stockpile)
@@ -33,7 +33,7 @@ namespace AgricultureEstate
         }
 
         /// <summary>Returns whether the estate produces this hour; see <see cref="EstateProduction.IsProducing"/>.</summary>
-        public static bool IsProducing(VillageLand land) =>
+        public static bool IsProducing(OwnerEstate land) =>
             land.Village is not null && EstateProduction.IsProducing(
                 land.Prisoners.TotalManCount,
                 land.Village.VillageState == Village.VillageStates.BeingRaided || land.Village.VillageState == Village.VillageStates.Looted,

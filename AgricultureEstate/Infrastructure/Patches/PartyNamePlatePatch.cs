@@ -1,6 +1,5 @@
 using HarmonyLib;
 using SandBox.ViewModelCollection.Nameplate;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -38,13 +37,8 @@ namespace AgricultureEstate
         /// <summary>Returns whether the player owns any plot, developed or not, in the village.</summary>
         private static bool OwnsLand(Settlement settlement)
         {
-            if (AgricultureEstateBehavior.VillageLands == null)
-            {
-                AgricultureEstateBehavior.VillageLands = new Dictionary<Settlement, VillageLand>();
-                return false;
-            }
-            VillageLand villageLand;
-            return AgricultureEstateBehavior.VillageLands.TryGetValue(settlement, out villageLand) && (villageLand.OwnedPlots > 0 || villageLand.OwnedUndevelopedPlots > 0);
+            return AgricultureEstateBehavior.TryGetEstate(settlement, AgricultureEstateBehavior.LocalOwnerId, out OwnerEstate land)
+                && (land.OwnedPlots > 0 || land.OwnedUndevelopedPlots > 0);
         }
 
         /// <summary>Returns whether the nameplate already shows two or more production icons.</summary>

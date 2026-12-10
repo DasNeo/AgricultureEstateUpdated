@@ -24,7 +24,7 @@ namespace AgricultureEstate
         /// <summary>Builds the rows from all estates where the player owns land.</summary>
         public EstateListVM()
         {
-            var rows = AgricultureEstateBehavior.VillageLands.Values
+            var rows = AgricultureEstateBehavior.OwnedBy(AgricultureEstateBehavior.LocalOwnerId)
                 .Where(land => land.OwnedPlots > 0 || land.OwnedUndevelopedPlots > 0)
                 .Select(land => new EstateEntryVM(land))
                 .ToList();

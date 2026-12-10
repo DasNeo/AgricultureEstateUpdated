@@ -1,21 +1,21 @@
 using System.Collections.Generic;
-using System.Linq;
-using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.CharacterDevelopment;
+using AgricultureEstate.Domain;
 using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.SaveSystem;
-using TaleWorlds.Localization;
 
 namespace AgricultureEstate
 {
     /// <summary>
-    /// The saved state of the player's estate in one village. Saved as class ID 1; saved member IDs
-    /// 1-19 must never be renumbered, reused or removed, and the misspelled names (<c>Avalible…</c>)
-    /// are part of the save format. The next free ID is 20.
+    /// The old save format: the main hero's estate in one village, saved under <c>"_village_land"</c>.
+    /// Only loaded, never saved: a save without <c>"_estates_v2"</c> is converted once with
+    /// <see cref="ToVillageEstate"/>. Saved as class ID 1; saved member IDs 1-19 must never be
+    /// renumbered, reused or removed, and the misspelled names (<c>Avalible…</c>) are part of the
+    /// save format. Keep the type registered so old saves still load.
     /// </summary>
     public class VillageLand
     {
+#pragma warning disable CS8618 // Old saves are only ever created by the save system; ToVillageEstate handles missing values.
         private int _avalible_plots;
         private int _owned_plots;
         private int _avalible_undeveloped_plots;
@@ -32,46 +32,18 @@ namespace AgricultureEstate
         private int _project_progress;
         private bool _buy_slaves;
         private int _last_day_income;
+#pragma warning restore CS8618
 
         [SaveableField(17)]
         private int _applied_plot_setting;
         [SaveableField(18)]
         private int _applied_undeveloped_plot_setting;
+#pragma warning disable CS0649 // Set only by the save system when an old save loads.
         [SaveableField(19)]
         private bool _plot_settings_initialized;
+#pragma warning restore CS0649
 
-        /// <summary>
-        /// Production sales collected at the last daily tick. Not saved: null until the first daily
-        /// tick after loading a save, when readers fall back to <see cref="LastDayIncome"/> minus current rent.
-        /// </summary>
-        public int? LastDaySales { get; set; }
-
-        /// <summary>
-        /// Creates an empty estate for a village, with plot availability from the current settings
-        /// and 500 storage. Not called when a save is loaded.
-        /// </summary>
-        public VillageLand(Village village)
-        {
-            this._village = village;
-            this._storage_capacity = 500;
-            this._avalible_plots = EstateConfiguration.InitialAvailablePlots;
-            this._avalible_undeveloped_plots = EstateConfiguration.InitialAvailableUndevelopedPlots;
-            this._applied_plot_setting = EstateConfiguration.InitialAvailablePlots;
-            this._applied_undeveloped_plot_setting = EstateConfiguration.InitialAvailableUndevelopedPlots;
-            this._plot_settings_initialized = true;
-            this._owned_plots = 0;
-            this._owned_undeveloped_plots = 0;
-            this._prisoners = TroopRoster.CreateDummyTroopRoster();
-            this._stockpile = new ItemRoster();
-            this._gold = 0;
-            this._current_project = "None";
-            this._patrol_level = 0;
-            this._project_queue = new Queue<string>();
-            this._project_progress = 0;
-            this._last_day_income = 0;
-        }
-
-        /// <summary>Developed plots the village still has for sale. See <see cref="ApplyPlotAvailabilitySettings"/>.</summary>
+        /// <summary>Developed plots the village still has for sale.</summary>
         [SaveableProperty(1)]
         public int AvaliblePlots
         {
@@ -87,7 +59,7 @@ namespace AgricultureEstate
             set => this._owned_plots = value;
         }
 
-        /// <summary>Undeveloped plots the village still has for sale. See <see cref="ApplyPlotAvailabilitySettings"/>.</summary>
+        /// <summary>Undeveloped plots the village still has for sale.</summary>
         [SaveableProperty(3)]
         public int AvalibleUndevelopedPlots
         {
@@ -200,102 +172,39 @@ namespace AgricultureEstate
         }
 
         /// <summary>
-        /// The developed-plot setting this village's availability is based on (saved field 17).
-        /// Developed plots above it were created by Land Clearance.
-        /// </summary>
-        public int StartingDevelopedPlots => this._applied_plot_setting;
-
-        /// <summary>
-        /// Fixes state an old or damaged save can load with: missing rosters or queue, a missing village
-        /// (taken from the estate's settlement), storage below 500, and settings older than the save.
-        /// Runs once per estate after a save loads.
+        /// Converts the estate to the current save format: the village's shared state, with the
+        /// estate itself as the main hero's (<see cref="EstateOwners.Host"/>) part. Missing rosters,
+        /// queue and village are filled in, and saves predating the plot settings are treated as
+        /// based on 10 developed and 20 undeveloped plots, as before.
         /// </summary>
         /// <param name="settlement">The village settlement the estate is saved under.</param>
-        internal void RepairAfterLoad(Settlement settlement)
+        internal VillageEstate ToVillageEstate(Settlement settlement)
         {
-            this._prisoners ??= TroopRoster.CreateDummyTroopRoster();
-            this._stockpile ??= new ItemRoster();
-            this._project_queue ??= new Queue<string>();
-            this._current_project ??= AgricultureEstate.Domain.EstateProjects.None;
-            this._village ??= settlement.Village;
-            if (this._storage_capacity < 500)
-                this._storage_capacity = 500;
-            ApplyPlotAvailabilitySettings();
-        }
-
-        /// <summary>
-        /// Whether the estate holds nothing worth saving: no land, workers, goods, upgrades, projects or
-        /// unpaid sales, and plots for sale as the settings give them. Such estates are left out of saves.
-        /// </summary>
-        internal bool IsUntouched =>
-            this._owned_plots == 0 && this._owned_undeveloped_plots == 0
-            && (this._prisoners == null || this._prisoners.TotalManCount == 0)
-            && (this._stockpile == null || this._stockpile.Count == 0)
-            && (this._current_project == null || this._current_project == AgricultureEstate.Domain.EstateProjects.None)
-            && (this._project_queue == null || this._project_queue.Count == 0)
-            && this._patrol_level == 0 && this._storage_capacity <= 500 && this._gold == 0
-            && this._plot_settings_initialized
-            && this._avalible_plots == this._applied_plot_setting
-            && this._avalible_undeveloped_plots == this._applied_undeveloped_plot_setting;
-
-        /// <summary>
-        /// Shifts plots for sale by however much the available-plots settings changed since they were
-        /// last applied to this village, without touching owned land. Called after loading, every hour,
-        /// and when Land Management opens, so setting changes reach existing estates.
-        /// </summary>
-        internal void ApplyPlotAvailabilitySettings()
-        {
-            // Saves predating these settings used 10 developed and 20 undeveloped plots.
-            if (!_plot_settings_initialized)
+            Village? village = this._village ?? settlement.Village;
+            if (!this._plot_settings_initialized)
             {
-                _applied_plot_setting = 10;
-                _applied_undeveloped_plot_setting = 20;
-                _plot_settings_initialized = true;
+                this._applied_plot_setting = 10;
+                this._applied_undeveloped_plot_setting = 20;
             }
-
-            int plots = EstateConfiguration.InitialAvailablePlots;
-            int undevelopedPlots = EstateConfiguration.InitialAvailableUndevelopedPlots;
-            _avalible_plots = AgricultureEstate.Domain.EstatePlotAvailability.Adjust(
-                _avalible_plots, _applied_plot_setting, plots);
-            _avalible_undeveloped_plots = AgricultureEstate.Domain.EstatePlotAvailability.Adjust(
-                _avalible_undeveloped_plots, _applied_undeveloped_plot_setting, undevelopedPlots);
-            _applied_plot_setting = plots;
-            _applied_undeveloped_plot_setting = undevelopedPlots;
-        }
-
-        /// <summary>Returns each prisoner's daily escape chance, in percent.</summary>
-        public float SlaveDeclineRate() => AgricultureEstate.Domain.EstateEconomy.CalculateDecline(
-            PatrolLevel, Hero.MainHero.GetPerkValue(DefaultPerks.Riding.MountedPatrols), Settings.Instance?.SlaveDeclineModifier ?? 1f);
-
-        /// <summary>The estate's daily slave revolt chance, in percent.</summary>
-        public float SlaveRevoltRisk => AgricultureEstate.Domain.EstateEconomy.CalculateRevoltRisk(
-            Prisoners.TotalManCount, Village?.Militia ?? 0f, PatrolLevel);
-
-        /// <summary>The running project's display name, translated.</summary>
-        public TextObject CurrentProjectL18N
-        {
-            get => new (this.ProjectName2L18N(this._current_project));
-        }
-
-        /// <summary>Returns the queued projects' display names, translated, in queue order.</summary>
-        public TextObject[] GetProjectQueueArrayL18N()
-        {
-            return this._project_queue.Select(project => new TextObject(this.ProjectName2L18N(project))).ToArray();
-        }
-        /// <summary>
-        /// Returns the localization string (<c>{=id}Fallback</c>) for a saved project identifier,
-        /// or an empty string for an unknown one.
-        /// </summary>
-        public string ProjectName2L18N(string projectName)
-        {
-            return projectName switch
+            var shared = new VillageEstate(village, this._avalible_plots, this._avalible_undeveloped_plots,
+                this._applied_plot_setting, this._applied_undeveloped_plot_setting, this._patrol_level);
+            var owner = new OwnerEstate(shared, EstateOwners.Host)
             {
-                "Increase Patrols" => "{=agricultureestate_ui_upgrade_patrols}Increase Patrols",
-                "Land Clearance" => "{=agricultureestate_ui_land_clearance}Land Clearance",
-                "Expand Storehouse" => "{=agricultureestate_ui_upgrade_storehouse}Expand Storehouse",
-                "None" => "{=agricultureestate_no_current_project}No Current Project",
-                _ => ""
+                OwnedPlots = this._owned_plots,
+                OwnedUndevelopedPlots = this._owned_undeveloped_plots,
+                Prisoners = this._prisoners ?? TroopRoster.CreateDummyTroopRoster(),
+                Stockpile = this._stockpile ?? new ItemRoster(),
+                StorageCapacity = this._storage_capacity < 500 ? 500 : this._storage_capacity,
+                SellToMarket = this._sell_to_market,
+                Gold = this._gold,
+                CurrentProject = this._current_project ?? EstateProjects.None,
+                ProjectQueue = this._project_queue ?? new Queue<string>(),
+                ProjectProgress = this._project_progress,
+                BuySlaves = this._buy_slaves,
+                LastDayIncome = this._last_day_income
             };
+            shared.Add(owner);
+            return shared;
         }
     }
 }

@@ -31,17 +31,17 @@ namespace AgricultureEstate
         private int UndevelopedPlotSellPrice => EstateConfiguration.UndevelopedPlotSellPrice;
         private int ProjectCost => EstateConfiguration.ProjectCost;
         private string? _settlementImageID;
-        private VillageLand _village_land;
+        private OwnerEstate _village_land;
 
-        /// <summary>Creates the screen for one estate. Old saves are repaired when they load (<see cref="VillageLand.RepairAfterLoad"/>).</summary>
-        public LandManagementVM(VillageLand villageLand)
+        /// <summary>Creates the screen for one estate. Old saves are repaired when they load (<see cref="VillageEstate.RepairAfterLoad"/>).</summary>
+        public LandManagementVM(OwnerEstate villageLand)
         {
             this._village_land = villageLand;
             this.SettlementImageID = VillageImageFor(villageLand);
         }
 
         /// <summary>Returns the village picture for an estate's culture; also used by the ledger rows.</summary>
-        internal static string VillageImageFor(VillageLand? land)
+        internal static string VillageImageFor(OwnerEstate? land)
         {
             switch (land?.Village?.Settlement?.Culture?.StringId)
             {
@@ -215,12 +215,12 @@ namespace AgricultureEstate
         [DataSourceProperty]
         public int AvaliblePlots
         {
-            get => this._village_land.AvaliblePlots;
+            get => this._village_land.AvailablePlots;
             set
             {
-                if (value == this._village_land.AvaliblePlots)
+                if (value == this._village_land.AvailablePlots)
                     return;
-                this._village_land.AvaliblePlots = value;
+                this._village_land.AvailablePlots = value;
                 this.OnPropertyChangedWithValue(value, nameof(AvaliblePlots));
             }
         }
@@ -259,12 +259,12 @@ namespace AgricultureEstate
         [DataSourceProperty]
         public int AvalibleUndevelopedPlots
         {
-            get => this._village_land.AvalibleUndevelopedPlots;
+            get => this._village_land.AvailableUndevelopedPlots;
             set
             {
-                if (value == this._village_land.AvalibleUndevelopedPlots)
+                if (value == this._village_land.AvailableUndevelopedPlots)
                     return;
-                this._village_land.AvalibleUndevelopedPlots = value;
+                this._village_land.AvailableUndevelopedPlots = value;
                 this.OnPropertyChangedWithValue(value, nameof(AvalibleUndevelopedPlots));
             }
         }
@@ -475,8 +475,8 @@ namespace AgricultureEstate
         {
             if (IsShiftDown())
             {
-                foreach (var land in AgricultureEstateBehavior.VillageLands)
-                    land.Value.SellToMarket = !SellToMarket;
+                foreach (OwnerEstate land in AgricultureEstateBehavior.OwnedBy(AgricultureEstateBehavior.LocalOwnerId))
+                    land.SellToMarket = !SellToMarket;
             }
             else
                 SellToMarket = !SellToMarket;
@@ -510,16 +510,16 @@ namespace AgricultureEstate
             {
                 if (IsShiftDown())
                 {
-                    foreach (KeyValuePair<Settlement, VillageLand> villageLand in AgricultureEstateBehavior.VillageLands)
-                        villageLand.Value.BuySlaves = false;
+                    foreach (OwnerEstate land in AgricultureEstateBehavior.OwnedBy(AgricultureEstateBehavior.LocalOwnerId))
+                        land.BuySlaves = false;
                 }
                 else
                     this.BuySlaves = false;
             }
             else if (IsShiftDown())
             {
-                foreach (KeyValuePair<Settlement, VillageLand> villageLand in AgricultureEstateBehavior.VillageLands)
-                    villageLand.Value.BuySlaves = true;
+                foreach (OwnerEstate land in AgricultureEstateBehavior.OwnedBy(AgricultureEstateBehavior.LocalOwnerId))
+                    land.BuySlaves = true;
             }
             else
                 this.BuySlaves = true;

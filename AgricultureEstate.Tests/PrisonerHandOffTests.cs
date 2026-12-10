@@ -13,7 +13,7 @@ namespace AgricultureEstate.Tests
         private readonly Clan _playerClan = new Clan();
         private readonly CharacterObject _bandit = new CharacterObject { Occupation = Occupation.Bandit };
         private readonly Settlement _village = new Settlement();
-        private readonly VillageLand _land = new VillageLand { OwnedPlots = 1 };
+        private readonly OwnerEstate _land = new OwnerEstate { OwnedPlots = 1 };
         private readonly Hero _lord = new Hero { Name = "Lord" };
         private readonly MobileParty _party = new MobileParty();
 
@@ -21,8 +21,8 @@ namespace AgricultureEstate.Tests
         {
             Hero.MainHero = new Hero { Gold = 1000, Clan = _playerClan };
             EstateConfiguration.AllowAllPrisonersAsSlaves = false;
-            AgricultureEstateBehavior.VillageLands.Clear();
-            AgricultureEstateBehavior.VillageLands.Add(_village, _land);
+            AgricultureEstateBehavior.Estates.Clear();
+            AgricultureEstateBehavior.Estates.Add(_village, _land);
         }
 
         [Fact]

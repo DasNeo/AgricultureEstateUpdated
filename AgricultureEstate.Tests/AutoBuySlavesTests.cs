@@ -15,17 +15,17 @@ namespace AgricultureEstate.Tests
     {
         private readonly CharacterObject _bandit = new CharacterObject { Occupation = Occupation.Bandit };
         private readonly PartyBase _seller = new PartyBase { MobileParty = new MobileParty(), LeaderHero = new Hero() };
-        private readonly VillageLand _land = new VillageLand { BuySlaves = true, OwnedPlots = 1 };
+        private readonly OwnerEstate _land = new OwnerEstate { BuySlaves = true, OwnedPlots = 1 };
 
         public AutoBuySlavesTests()
         {
             Hero.MainHero = new Hero { Gold = 1000 };
             EstateConfiguration.AllowAllPrisonersAsSlaves = false;
-            AgricultureEstateBehavior.VillageLands.Clear();
+            AgricultureEstateBehavior.Estates.Clear();
             var village = new Village { Settlement = new Settlement() };
             _seller.MobileParty.CurrentSettlement = new Settlement { IsTown = true };
             _seller.MobileParty.CurrentSettlement.BoundVillages.Add(village);
-            AgricultureEstateBehavior.VillageLands.Add(village.Settlement, _land);
+            AgricultureEstateBehavior.Estates.Add(village.Settlement, _land);
         }
 
         [Fact]
@@ -111,9 +111,9 @@ namespace AgricultureEstate.Tests
         public void MultipleEstatesShareRemainingSaleAndPlayerGold()
         {
             var village = new Village { Settlement = new Settlement() };
-            var secondLand = new VillageLand { BuySlaves = true, OwnedPlots = 1 };
+            var secondLand = new OwnerEstate { BuySlaves = true, OwnedPlots = 1 };
             _seller.MobileParty.CurrentSettlement.BoundVillages.Add(village);
-            AgricultureEstateBehavior.VillageLands.Add(village.Settlement, secondLand);
+            AgricultureEstateBehavior.Estates.Add(village.Settlement, secondLand);
             _land.Prisoners.AddToCounts(_bandit, 9);
             _seller.PrisonRoster.AddToCounts(_bandit, 4);
             Hero.MainHero.Gold = 20;

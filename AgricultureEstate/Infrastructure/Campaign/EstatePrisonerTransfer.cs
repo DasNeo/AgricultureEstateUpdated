@@ -31,7 +31,7 @@ namespace AgricultureEstate
             EstateConfiguration.AllowAllPrisonersAsSlaves || Hero.MainHero.GetPerkValue(DefaultPerks.Steward.ForcedLabor);
 
         /// <summary>Returns how many more prisoners the estate can hold: 10 per owned plot.</summary>
-        internal static int FreeCapacity(VillageLand land) =>
+        internal static int FreeCapacity(OwnerEstate land) =>
             Math.Max(0, land.OwnedPlots * 10 - land.Prisoners.TotalManCount);
 
         /// <summary>
@@ -43,7 +43,7 @@ namespace AgricultureEstate
         /// <param name="offered">Limits the move to these prisoners and is reduced too; null offers all of <paramref name="source"/>. Must not be <paramref name="source"/> itself.</param>
         /// <param name="accept">Called before each move; returning false stops. Null accepts all.</param>
         /// <returns>The number of prisoners moved.</returns>
-        internal static int MoveToEstate(VillageLand land, TroopRoster source, TroopRoster? offered = null, Func<CharacterObject, bool>? accept = null)
+        internal static int MoveToEstate(OwnerEstate land, TroopRoster source, TroopRoster? offered = null, Func<CharacterObject, bool>? accept = null)
         {
             int moved = 0;
             for (int capacity = FreeCapacity(land); capacity > 0; --capacity)
@@ -64,7 +64,7 @@ namespace AgricultureEstate
         /// can pay, then pays the seller. Manhunter makes the total 20% cheaper.
         /// </summary>
         /// <returns>The number bought and the gold paid.</returns>
-        internal static (int Bought, int Cost) BuyForEstate(VillageLand land, TroopRoster source, TroopRoster? offered, Hero seller)
+        internal static (int Bought, int Cost) BuyForEstate(OwnerEstate land, TroopRoster source, TroopRoster? offered, Hero seller)
         {
             int cost = 0;
             int bought = MoveToEstate(land, source, offered, prisoner =>
@@ -91,7 +91,7 @@ namespace AgricultureEstate
         internal static void OnPartyEnteredVillage(MobileParty? party, Settlement settlement, Hero? hero)
         {
             if (party == null || hero == null || hero == Hero.MainHero
-                || !AgricultureEstateBehavior.VillageLands.TryGetValue(settlement, out VillageLand land))
+                || !AgricultureEstateBehavior.TryGetEstate(settlement, AgricultureEstateBehavior.LocalOwnerId, out OwnerEstate land))
                 return;
 
             if (party.ActualClan == Hero.MainHero.Clan)

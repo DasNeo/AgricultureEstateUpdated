@@ -30,14 +30,14 @@ namespace AgricultureEstate
         public static EstateListVM? estateListVM => _ledger?.ViewModel as EstateListVM;
 
         /// <summary>Opens Land Management for an estate, or for the current village's estate when none is given. Does nothing if it is already open.</summary>
-        public static void CreateVMLayer(VillageLand? village = null)
+        public static void CreateVMLayer(OwnerEstate? village = null)
         {
             if (_landManagement != null)
                 return;
             try
             {
-                village ??= AgricultureEstateBehavior.FindOrPreviewVillageLand(Settlement.CurrentSettlement);
-                village.ApplyPlotAvailabilitySettings();
+                village ??= AgricultureEstateBehavior.FindOrPreviewEstate(Settlement.CurrentSettlement, AgricultureEstateBehavior.LocalOwnerId);
+                village.Shared.ApplyPlotAvailabilitySettings();
                 _landManagement = Open("LandManagement", new LandManagementVM(village), 1000);
             }
             catch (Exception ex)

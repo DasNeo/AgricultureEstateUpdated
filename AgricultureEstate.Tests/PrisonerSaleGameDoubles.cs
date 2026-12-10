@@ -19,10 +19,14 @@ namespace AgricultureEstate
 {
     internal static class AgricultureEstateBehavior
     {
-        public static readonly Dictionary<Settlement, VillageLand> VillageLands = new Dictionary<Settlement, VillageLand>();
+        public static readonly Dictionary<Settlement, OwnerEstate> Estates = new Dictionary<Settlement, OwnerEstate>();
+        public static string LocalOwnerId => "host";
+        public static bool TryGetEstate(Settlement settlement, string ownerId, out OwnerEstate land) =>
+            Estates.TryGetValue(settlement, out land!) && land.OwnerId == ownerId;
     }
-    internal sealed class VillageLand
+    internal sealed class OwnerEstate
     {
+        public string OwnerId = "host";
         public bool BuySlaves;
         public int OwnedPlots;
         public TroopRoster Prisoners = new TroopRoster();
