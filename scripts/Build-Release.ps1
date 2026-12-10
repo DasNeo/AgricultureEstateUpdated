@@ -27,14 +27,15 @@ try {
     & (Join-Path $PSScriptRoot 'Test-ModuleAssets.ps1') -ModulePath $module
     $bin = Join-Path $module 'bin/Win64_Shipping_Client'
     New-Item -ItemType Directory -Force $bin | Out-Null
-    foreach ($assembly in 'AgricultureEstate', 'AgricultureEstate.Application', 'AgricultureEstate.Domain') {
+    foreach ($assembly in 'AgricultureEstate', 'AgricultureEstate.Application', 'AgricultureEstate.Domain', 'AgricultureEstate.Coop') {
         $built = @(Get-ChildItem "${assembly}/bin" -Filter "$assembly.dll" -Recurse | Where-Object { $_.FullName -match '[\\/]Release[\\/]net48[\\/]' })
         if ($built.Count -ne 1) { throw "Expected exactly one Release/net48 output for $assembly, found $($built.Count)." }
         Copy-Item $built[0].FullName $bin
         $symbols = [IO.Path]::ChangeExtension($built[0].FullName, '.pdb')
         if (Test-Path $symbols) { Copy-Item $symbols $bin }
     }
-    # Only our three assemblies are distributed. The game supplies its own DLLs;
+    # Only our four assemblies are distributed (AgricultureEstate.Coop loads only with Coop).
+    # The game and Coop supply their own DLLs;
     # users install Harmony and MCM as separate mods.
     Copy-Item LICENSE $module
     $target = Get-Content artifacts/target.json -Raw | ConvertFrom-Json

@@ -21,6 +21,9 @@ namespace AgricultureEstate.Tests
         {
             Hero.MainHero = new Hero { Gold = 1000 };
             EstateConfiguration.AllowAllPrisonersAsSlaves = false;
+            EstatePlayers.Guests.Clear();
+            EstateNotices.Shown.Clear();
+            CoopIntegration.IsGuest = false;
             AgricultureEstateBehavior.Estates.Clear();
             var village = new Village { Settlement = new Settlement() };
             _seller.MobileParty.CurrentSettlement = new Settlement { IsTown = true };
@@ -103,8 +106,8 @@ namespace AgricultureEstate.Tests
         [Fact]
         public void BothNativeSaleEntryPointsArePatched()
         {
-            Assert.Equal("ApplyForAllPrisoners", typeof(SellPrisonersPatch).GetCustomAttribute<HarmonyLib.HarmonyPatch>()!.Method);
-            Assert.Equal("ApplyForSelectedPrisoners", typeof(SellSelectedPrisonersPatch).GetCustomAttribute<HarmonyLib.HarmonyPatch>()!.Method);
+            Assert.Equal("ApplyForAllPrisoners", typeof(SellPrisonersPatch).GetCustomAttribute<HarmonyLib.HarmonyPatch>()!.info.methodName);
+            Assert.Equal("ApplyForSelectedPrisoners", typeof(SellSelectedPrisonersPatch).GetCustomAttribute<HarmonyLib.HarmonyPatch>()!.info.methodName);
         }
 
         [Fact]
@@ -134,6 +137,46 @@ namespace AgricultureEstate.Tests
             Assert.False(SellPrisonersPatch.CanBuyFrom(null));
             Assert.False(SellPrisonersPatch.CanBuyFrom(new PartyBase()));
             Assert.False(SellPrisonersPatch.CanBuyFrom(new PartyBase { MobileParty = MobileParty.MainParty }));
+        }
+
+        [Fact]
+        public void CoopGuestsNeverBuyLocally()
+        {
+            CoopIntegration.IsGuest = true;
+            _seller.PrisonRoster.AddToCounts(_bandit, 3);
+
+            Assert.False(SellPrisonersPatch.CanBuyFrom(_seller));
+            Assert.Equal(3, RunSelected(_seller.PrisonRoster).TotalManCount);
+            Assert.Equal(0, _land.Prisoners.TotalManCount);
+        }
+
+        [Fact]
+        public void EachOwnerInTheVillageBuysWithTheirOwnGoldAndHearsAboutIt()
+        {
+            var guest = new Hero { Gold = 30 };
+            EstatePlayers.Guests.Add("guest", guest);
+            var guestLand = new OwnerEstate { OwnerId = "guest", BuySlaves = true, OwnedPlots = 1 };
+            AgricultureEstateBehavior.Estates.Add(_seller.MobileParty.CurrentSettlement.BoundVillages[0].Settlement, guestLand);
+            _land.Prisoners.AddToCounts(_bandit, 8);
+            _seller.PrisonRoster.AddToCounts(_bandit, 5);
+
+            RunSelected(_seller.PrisonRoster);
+
+            Assert.Equal(10, _land.Prisoners.TotalManCount);
+            Assert.Equal(980, Hero.MainHero.Gold);
+            Assert.Equal(3, guestLand.Prisoners.TotalManCount);
+            Assert.Equal(0, guest.Gold);
+            Assert.Equal(new[] { "host", "guest" }, EstateNotices.Shown.ConvertAll(notice => notice.OwnerId));
+        }
+
+        [Fact]
+        public void EstatesOfUnknownOwnersBuyNothing()
+        {
+            _land.OwnerId = "removed";
+            _seller.PrisonRoster.AddToCounts(_bandit, 3);
+
+            Assert.Equal(3, RunSelected(_seller.PrisonRoster).TotalManCount);
+            Assert.Equal(1000, Hero.MainHero.Gold);
         }
 
         private TroopRoster RunSelected(TroopRoster offered)

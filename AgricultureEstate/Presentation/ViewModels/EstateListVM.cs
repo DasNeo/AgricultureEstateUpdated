@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using AgricultureEstate.Application.Multiplayer;
 using AgricultureEstate.Domain;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -19,18 +20,43 @@ namespace AgricultureEstate
         private static LedgerColumn _sortColumn = LedgerColumn.Estate;
         private static bool _sortAscending = true;
 
-        private readonly LedgerTotals _totals;
+        private LedgerTotals _totals = new LedgerTotals();
 
         /// <summary>Builds the rows from all estates where the player owns land.</summary>
         public EstateListVM()
+        {
+            Estates = new MBBindingList<EstateEntryVM>();
+            RefreshEstates();
+        }
+
+        internal void StartGuestSync()
+        {
+            EstateNetwork.GuestEstatesChanged += RefreshEstates;
+            EstateNetwork.Request(new EstateRequest { Kind = EstateRequestKind.Refresh });
+        }
+
+        public override void OnFinalize()
+        {
+            EstateNetwork.GuestEstatesChanged -= RefreshEstates;
+            base.OnFinalize();
+        }
+
+        private void RefreshEstates()
         {
             var rows = AgricultureEstateBehavior.OwnedBy(AgricultureEstateBehavior.LocalOwnerId)
                 .Where(land => land.OwnedPlots > 0 || land.OwnedUndevelopedPlots > 0)
                 .Select(land => new EstateEntryVM(land))
                 .ToList();
             this._totals = EstateLedger.Totals(rows.Select(row => row.Entry));
-            this.Estates = new MBBindingList<EstateEntryVM>();
             this.Fill(rows);
+            OnPropertyChanged(nameof(HasEstates));
+            OnPropertyChanged(nameof(HasNoEstates));
+            OnPropertyChanged(nameof(EstatesTotalText));
+            OnPropertyChanged(nameof(LandTotalText));
+            OnPropertyChanged(nameof(WorkersTotalText));
+            OnPropertyChanged(nameof(StockpileTotalText));
+            OnPropertyChanged(nameof(IncomeTotalText));
+            OnPropertyChanged(nameof(ProjectsTotalText));
         }
 
         /// <summary>One row per estate where the player owns any plot, in the chosen order.</summary>

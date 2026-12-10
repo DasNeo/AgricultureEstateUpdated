@@ -29,16 +29,30 @@ namespace AgricultureEstate
         /// <summary>The open ledger's view model, or null while the ledger is closed.</summary>
         public static EstateListVM? estateListVM => _ledger?.ViewModel as EstateListVM;
 
-        /// <summary>Opens Land Management for an estate, or for the current village's estate when none is given. Does nothing if it is already open.</summary>
+        /// <summary>
+        /// Opens Land Management for an estate, or for the current village's estate when none is given. Does
+        /// nothing if it is already open, or for a Coop guest without a player ID.
+        /// </summary>
         public static void CreateVMLayer(OwnerEstate? village = null)
         {
-            if (_landManagement != null)
+            string? ownerId = AgricultureEstateBehavior.LocalOwnerId;
+            if (_landManagement != null || ownerId == null)
                 return;
             try
             {
-                village ??= AgricultureEstateBehavior.FindOrPreviewEstate(Settlement.CurrentSettlement, AgricultureEstateBehavior.LocalOwnerId);
-                village.Shared.ApplyPlotAvailabilitySettings();
-                _landManagement = Open("LandManagement", new LandManagementVM(village), 1000);
+                village ??= AgricultureEstateBehavior.FindOrPreviewEstate(Settlement.CurrentSettlement, ownerId);
+                // A guest's plots for sale come from the host, whose settings count.
+                if (!CoopIntegration.IsGuest)
+                {
+                    var previous = village.Shared.SharedState();
+                    village.Shared.ApplyPlotAvailabilitySettings();
+                    if (village.Shared.SharedState() != previous && village.Village?.Settlement is Settlement changed)
+                        EstateNetwork.SendVillageChanges(new[] { changed });
+                }
+                var viewModel = new LandManagementVM(village);
+                _landManagement = Open("LandManagement", viewModel, 1000);
+                if (CoopIntegration.IsGuest)
+                    viewModel.StartGuestSync();
             }
             catch (Exception ex)
             {
@@ -53,14 +67,19 @@ namespace AgricultureEstate
             _landManagement = null;
         }
 
-        /// <summary>Opens the estate ledger. Does nothing if it is already open.</summary>
+        /// <summary>
+        /// Opens the estate ledger. A Coop guest's open ledger refreshes whenever the host sends estates.
+        /// </summary>
         public static void CreateVMLayer2()
         {
             if (_ledger != null)
                 return;
             try
             {
-                _ledger = Open("EstateList", new EstateListVM(), 1200);
+                var viewModel = new EstateListVM();
+                _ledger = Open("EstateList", viewModel, 1200);
+                if (CoopIntegration.IsGuest)
+                    viewModel.StartGuestSync();
             }
             catch (Exception ex)
             {

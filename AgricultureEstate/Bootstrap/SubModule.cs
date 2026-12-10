@@ -15,19 +15,18 @@ namespace AgricultureEstate
         private readonly Harmony harmony = new Harmony("AgricultureEstate");
 
         /// <summary>
-        /// Adds <see cref="AgricultureEstateBehavior"/> when a campaign starts or loads, except for a
-        /// Bannerlord Coop guest: estates are host-only in Coop (<see cref="CoopSession"/>).
+        /// Reads the Bannerlord Coop role and connects to Coop if it is loaded (<see cref="CoopIntegration"/>),
+        /// then adds <see cref="AgricultureEstateBehavior"/> when a campaign starts or loads. On a Coop
+        /// guest the behavior only shows the estates the host sends.
         /// </summary>
         protected override void OnGameStart(Game game, IGameStarter gameStarterObject)
         {
             if (!(game.GameType is Campaign))
                 return;
-            if (CoopSession.IsGuest)
-            {
-                // No menu, simulation or saving; drop estates left from an earlier game this session.
-                AgricultureEstateBehavior.Estates.Clear();
-                return;
-            }
+            // Drop estates left from an earlier game this session; loading or the host fills them again.
+            AgricultureEstateBehavior.Estates.Clear();
+            EstateNetwork.Reset();
+            CoopIntegration.OnGameStart();
             ((CampaignGameStarter)gameStarterObject).AddBehavior(new AgricultureEstateBehavior());
         }
 

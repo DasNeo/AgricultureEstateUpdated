@@ -1,15 +1,11 @@
+using AgricultureEstate.Application.Multiplayer;
 using AgricultureEstate.Domain;
-using AgricultureEstate.l18n;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.Actions;
-using TaleWorlds.CampaignSystem.CharacterDevelopment;
 using TaleWorlds.CampaignSystem.Party;
-using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
-using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
 namespace AgricultureEstate
@@ -19,32 +15,45 @@ namespace AgricultureEstate
     /// simulation, adds the village "Land Management" menu, and moves prisoners into estates
     /// when parties enter a village.
     /// </summary>
+    /// <remarks>
+    /// In a Bannerlord Coop session the host runs everything here for every owner. A guest only shows
+    /// the menu: its <see cref="Estates"/> hold copies of its own estates, sent by the host
+    /// (<see cref="EstateNetwork"/>), and it neither simulates nor saves them.
+    /// </remarks>
     public class AgricultureEstateBehavior : CampaignBehaviorBase
     {
         /// <summary>
         /// Every village estate in the current campaign, keyed by village settlement. Saved under the
-        /// key <c>"_estates_v2"</c>; the key and type must not change.
+        /// key <c>"_estates_v2"</c>; the key and type must not change. On a Coop guest: the host's copy of
+        /// the guest's estates and of the villages it asked about.
         /// </summary>
         public static Dictionary<Settlement, VillageEstate> Estates = new Dictionary<Settlement, VillageEstate>();
 
         /// <summary>
-        /// The owner ID of the player on this machine. Always <see cref="EstateOwners.Host"/> for now:
-        /// estates are turned off for Coop guests.
+        /// The owner ID of the player on this machine; null for a Coop guest Coop has no ID for.
+        /// See <see cref="EstatePlayers.LocalOwnerId"/>.
         /// </summary>
-        public static string LocalOwnerId => EstateOwners.Host;
+        public static string? LocalOwnerId => EstatePlayers.LocalOwnerId;
 
         /// <summary>Every owner's estate in every village; what the simulation runs on.</summary>
         internal static IEnumerable<OwnerEstate> AllOwnerEstates => Estates.Values.SelectMany(estate => estate.Owners);
 
         /// <summary>Returns the estates of one owner, one per village where they have one.</summary>
-        internal static IEnumerable<OwnerEstate> OwnedBy(string ownerId) =>
-            Estates.Values.Select(estate => estate.Find(ownerId)).Where(owner => owner != null)!;
+        internal static IEnumerable<OwnerEstate> OwnedBy(string? ownerId) => ownerId == null
+            ? Enumerable.Empty<OwnerEstate>()
+            : Estates.Values.Select(estate => estate.Find(ownerId)!).Where(owner => owner != null);
+
+        /// <summary>Returns every owner's registered estate in a village, in a stable order.</summary>
+        internal static IReadOnlyList<OwnerEstate> EstatesIn(Settlement settlement) =>
+            Estates != null && Estates.TryGetValue(settlement, out VillageEstate estate)
+                ? estate.Owners.OrderBy(owner => owner.OwnerId, StringComparer.Ordinal).ToList()
+                : (IReadOnlyList<OwnerEstate>)Array.Empty<OwnerEstate>();
 
         /// <summary>Returns an owner's registered estate in a village, if they have one.</summary>
-        internal static bool TryGetEstate(Settlement settlement, string ownerId, out OwnerEstate land)
+        internal static bool TryGetEstate(Settlement settlement, string? ownerId, out OwnerEstate land)
         {
             land = null!;
-            if (Estates == null || !Estates.TryGetValue(settlement, out VillageEstate estate))
+            if (ownerId == null || Estates == null || !Estates.TryGetValue(settlement, out VillageEstate estate))
                 return false;
             OwnerEstate? owner = estate.Find(ownerId);
             if (owner == null)
@@ -59,6 +68,7 @@ namespace AgricultureEstate
         {
             CampaignEvents.SettlementEntered.AddNonSerializedListener(this, OnSettlementEntered);
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, MenuItems);
+            CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnSessionLaunched);
             CampaignEvents.DailyTickEvent.AddNonSerializedListener(this, DailyTick);
             CampaignEvents.HourlyTickEvent.AddNonSerializedListener(this, HourlyTick);
             CampaignEvents.OnNewGameCreatedEvent.AddNonSerializedListener(this, OnNewGameCreated);
@@ -70,18 +80,42 @@ namespace AgricultureEstate
             Estates.Clear();
         }
 
-        /// <summary>Hands prisoners to the estate when a lord enters its village; see <see cref="EstatePrisonerTransfer.OnPartyEnteredVillage"/>.</summary>
-        private void OnSettlementEntered(MobileParty party, Settlement settlement, Hero hero) =>
-            EstatePrisonerTransfer.OnPartyEnteredVillage(party, settlement, hero);
+        /// <summary>A Coop guest starts without estates and asks the host for its own.</summary>
+        private void OnSessionLaunched(CampaignGameStarter campaignGameStarter)
+        {
+            if (!CoopIntegration.IsGuest)
+                return;
+            Estates.Clear();
+            EstateNetwork.Request(new EstateRequest { Kind = EstateRequestKind.Refresh });
+        }
 
-        private void DailyTick() => _simulation.DailyTick();
+        /// <summary>Hands prisoners to the estate when a lord enters its village; see <see cref="EstatePrisonerTransfer.OnPartyEnteredVillage"/>. Host only.</summary>
+        private void OnSettlementEntered(MobileParty party, Settlement settlement, Hero hero)
+        {
+            if (!CoopIntegration.IsGuest)
+                EstatePrisonerTransfer.OnPartyEnteredVillage(party, settlement, hero);
+        }
+
+        /// <summary>Runs the daily simulation for every owner, then sends connected Coop guests their estates. Host only.</summary>
+        private void DailyTick()
+        {
+            if (CoopIntegration.IsGuest)
+                return;
+            _simulation.DailyTick();
+            EstateNetwork.SendToConnectedGuests();
+        }
 
         private void HourlyTick()
         {
             RefreshVillageIconsOnGrowthToggle();
-            foreach (VillageEstate estate in Estates.Values)
-                estate.ApplyPlotAvailabilitySettings();
-            _simulation.HourlyTick();
+            if (CoopIntegration.IsGuest)
+                return;
+            EstateNetwork.DuringHourlySimulation(() =>
+            {
+                foreach (VillageEstate estate in Estates.Values)
+                    estate.ApplyPlotAvailabilitySettings();
+                _simulation.HourlyTick();
+            });
         }
 
         // "Estate village growth" value the village map icons were drawn with; null until the first tick.
@@ -103,11 +137,21 @@ namespace AgricultureEstate
                 village.Settlement?.Party?.SetLevelMaskIsDirty();
         }
 
-        /// <summary>Adds the "Land Management" option to the village menu, which opens the estate screen.</summary>
+        /// <summary>
+        /// Adds the "Land Management" option to the village menu, which opens the estate screen. It is
+        /// disabled for a Coop guest without a player ID, whose estates the host couldn't tell apart.
+        /// </summary>
         private void MenuItems(CampaignGameStarter campaignGameStarter) => campaignGameStarter.AddGameMenuOption("village", "village_land", new TextObject("{=agricultureestate_gamemenu_land_management}Land Management").ToString(),
             (args) =>
             {
                 args.optionLeaveType = TaleWorlds.CampaignSystem.GameMenus.GameMenuOption.LeaveType.Manage;
+                if (LocalOwnerId == null)
+                {
+                    args.IsEnabled = false;
+                    args.Tooltip = new TextObject(CoopIntegration.Bridge == null
+                        ? "{=agricultureestate_coop_unavailable}Estates for Coop guests need the AgricultureEstate Coop adapter, which could not be loaded. See the game log."
+                        : "{=agricultureestate_coop_no_player_id}Coop has no player ID for you, so the host can't keep estates for you.");
+                }
                 return true;
             }, (args) => EstateScreenController.CreateVMLayer(), false, 1, false);
 
@@ -146,10 +190,13 @@ namespace AgricultureEstate
         /// from an older version and is converted once from <c>"_village_land"</c> (<see cref="VillageLand.ToVillageEstate"/>),
         /// with all its land as the main hero's; the old key is never written. Saving leaves out
         /// untouched estates; loading repairs each one (<see cref="VillageEstate.RepairAfterLoad"/>).
-        /// Both drop estates whose village no longer has an owner.
+        /// Both drop estates whose village no longer has an owner. A Coop guest neither saves nor loads
+        /// estates: the host's campaign holds them, and the host sends the guest its own.
         /// </summary>
         public override void SyncData(IDataStore dataStore)
         {
+            if (CoopIntegration.IsGuest)
+                return;
             if (dataStore.IsSaving)
                 Estates = Estates.Where(pair => pair.Key != null && pair.Value != null && !pair.Value.PruneForSave())
                     .ToDictionary(pair => pair.Key, pair => pair.Value);

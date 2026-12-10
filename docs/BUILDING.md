@@ -77,7 +77,7 @@ The reference package must exist before a PR can be created. Requesting the vers
 
 Successful merged builds publish a ZIP and SHA-256 checksum. The tag points directly to the reviewed merge commit. Tags include the target version, workflow run number, and attempt number, so reruns do not overwrite existing releases. If publishing fails after the merge, rerun the failed release workflow from Actions. Build/test logs are retained as workflow artifacts.
 
-The ZIP installs as `Modules/AgricultureEstate/` and contains all module assets plus the mod's three DLLs and debug symbols. Install Harmony and MCM v5 separately. Game assemblies, reference assemblies, and third-party mod DLLs are not bundled.
+The ZIP installs as `Modules/AgricultureEstate/` and contains all module assets plus the mod's four DLLs and debug symbols: `AgricultureEstate`, `.Application`, `.Domain`, and the optional Bannerlord Coop adapter `AgricultureEstate.Coop`, which the mod loads only when Coop is loaded. Install Harmony and MCM v5 separately. Game assemblies, reference assemblies, Coop's DLLs, and other third-party mod DLLs are not bundled.
 
 Failing builds/tests and infrastructure failures stop publication. Compilation and the existing domain/application tests do not establish in-game, Harmony patch, or save compatibility. Release notes state this limitation. GitHub actions are pinned to commit SHAs, build jobs have read-only repository permissions, and only the publishing/cleanup jobs receive repository write permission for releases.
 
@@ -119,4 +119,10 @@ On Windows, create the same release ZIP locally in a fresh `artifacts/package` d
 ./scripts/Read-ReleaseTarget.ps1
 ./scripts/Build-Release.ps1 -BannerlordVersion 1.4.8.119303 -Package
 ```
+
+### Bannerlord Coop references
+
+`AgricultureEstate.Coop` compiles against Bannerlord Coop's `Common`, `GameInterface`, `LiteNetLib`, `protobuf-net` and `Autofac` DLLs; the Coop team allows building against them (2026-12-10). They are compile-time references only and never ship. The pinned Coop release is set in `AgricultureEstate.Coop/AgricultureEstate.Coop.csproj` (`CoopVersion`, `CoopZipSha256`). On the first build the project downloads that release from GitHub, checks its SHA-256, and keeps only those DLLs in `artifacts/coop-references/<version>/`; CI does the same, so no workflow step is needed. To build against another Coop folder (for example an installed `Modules\Coop\bin\Win64_Shipping_Client`), pass `-p:CoopAssemblyDir=<folder>` or set `COOP_ASSEMBLY_DIR`.
+
+To move to a new Coop release, update `CoopVersion` and `CoopZipSha256` (the release's `manifest.json` lists the client ZIP's SHA-256), rebuild, and test hosting and joining in-game: the adapter only fails at runtime if Coop changed an interface it uses.
 

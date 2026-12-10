@@ -21,6 +21,9 @@ namespace AgricultureEstate.Tests
         {
             Hero.MainHero = new Hero { Gold = 1000, Clan = _playerClan };
             EstateConfiguration.AllowAllPrisonersAsSlaves = false;
+            EstatePlayers.Guests.Clear();
+            EstateNotices.Shown.Clear();
+            CoopIntegration.IsGuest = false;
             AgricultureEstateBehavior.Estates.Clear();
             AgricultureEstateBehavior.Estates.Add(_village, _land);
         }
@@ -131,6 +134,55 @@ namespace AgricultureEstate.Tests
 
             Assert.Equal(0, EstatePrisonerTransfer.FreeCapacity(_land));
             Assert.Equal(3, _party.PrisonRoster.TotalManCount);
+        }
+
+        [Fact]
+        public void LordsHandOverToTheOwnerOfTheirOwnClanAndSellToOthers()
+        {
+            var guestClan = new Clan();
+            var guest = new Hero { Gold = 100, Clan = guestClan };
+            EstatePlayers.Guests.Add("guest", guest);
+            var guestLand = new OwnerEstate { OwnerId = "guest", OwnedPlots = 1, BuySlaves = true };
+            AgricultureEstateBehavior.Estates.Add(_village, guestLand);
+            _party.ActualClan = guestClan;
+            _party.PrisonRoster.AddToCounts(_bandit, 4);
+
+            Enter(_lord);
+
+            // The host's estate doesn't buy (Buy Slaves off); the guest's clan lord hands over for free.
+            Assert.Equal(0, _land.Prisoners.TotalManCount);
+            Assert.Equal(4, guestLand.Prisoners.TotalManCount);
+            Assert.Equal(100, guest.Gold);
+            Assert.Equal("guest", Assert.Single(EstateNotices.Shown).OwnerId);
+        }
+
+        [Fact]
+        public void GuestPlayersPartiesAreSkippedLikeTheMainHeros()
+        {
+            var guest = new Hero { Clan = _playerClan };
+            EstatePlayers.Guests.Add("guest", guest);
+            _party.ActualClan = _playerClan;
+            _party.PrisonRoster.AddToCounts(_bandit, 3);
+
+            Enter(guest);
+
+            Assert.Equal(0, _land.Prisoners.TotalManCount);
+        }
+
+        [Fact]
+        public void ForcedLaborOfTheEstatesOwnerDecides()
+        {
+            var regular = new CharacterObject();
+            var guest = new Hero { Clan = _playerClan };
+            guest.Perks.Add(TaleWorlds.CampaignSystem.CharacterDevelopment.DefaultPerks.Steward.ForcedLabor);
+            EstatePlayers.Guests.Add("guest", guest);
+            _land.OwnerId = "guest";
+            _party.ActualClan = _playerClan;
+            _party.PrisonRoster.AddToCounts(regular, 2);
+
+            Enter(_lord);
+
+            Assert.Equal(2, _land.Prisoners.GetTroopCount(regular));
         }
 
         private void Enter(Hero? hero) => EstatePrisonerTransfer.OnPartyEnteredVillage(_party, _village, hero);

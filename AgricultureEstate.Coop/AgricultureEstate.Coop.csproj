@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Optional Bannerlord Coop adapter. AgricultureEstate.dll loads it only when Coop is loaded
+    (CoopIntegration), so AgricultureEstate.dll keeps no Coop reference. Coop's DLLs are compile-time
+    references only and never ship; the Coop team allows building against them (2026-12-10).
+
+    Coop references, first match wins:
+      1. -p:CoopAssemblyDir=<Coop's bin\Win64_Shipping_Client>
+      2. COOP_ASSEMBLY_DIR environment variable
+      3. The pinned release below, downloaded once into artifacts/coop-references/ and checked by SHA-256.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <Platforms>x64</Platforms>
+    <RootNamespace>AgricultureEstate.Coop</RootNamespace>
+    <CoopVersion>v0.1.9</CoopVersion>
+    <CoopZipName>BannerlordCoop-$(CoopVersion).zip</CoopZipName>
+    <CoopZipUrl>https://github.com/Bannerlord-Coop-Team/BannerlordCoop/releases/download/$(CoopVersion)/$(CoopZipName)</CoopZipUrl>
+    <CoopZipSha256>73bf6cd30ab31bd175f1cd0e3204dceb29e74e58102d008a7d8865a8163e8cde</CoopZipSha256>
+    <CoopCacheDir>$(MSBuildThisFileDirectory)..\artifacts\coop-references\$(CoopVersion)\</CoopCacheDir>
+    <CoopPinnedAssemblyDir>$(CoopCacheDir)Coop\bin\Win64_Shipping_Client</CoopPinnedAssemblyDir>
+    <CoopAssemblyDir Condition="'$(CoopAssemblyDir)' == ''">$(COOP_ASSEMBLY_DIR)</CoopAssemblyDir>
+    <CoopAssemblyDir Condition="'$(CoopAssemblyDir)' == ''">$(CoopPinnedAssemblyDir)</CoopAssemblyDir>
+
+    <ModuleId>AgricultureEstate</ModuleId>
+    <GameFolder>$(BANNERLORD_GAME_DIR)</GameFolder>
+    <BannerlordAssemblyDir Condition="'$(BannerlordAssemblyDir)' == '' and '$(GameFolder)' != ''">$(GameFolder)\bin\Win64_Shipping_Client</BannerlordAssemblyDir>
+    <BannerlordAssemblyDir Condition="'$(BannerlordAssemblyDir)' == ''">$(MSBuildProjectDirectory)\..\..\BannerlordVersionSwitcher\current</BannerlordAssemblyDir>
+    <DeployToGame Condition="'$(DeployToGame)' == ''">false</DeployToGame>
+    <GameModuleBinDir Condition="'$(GameModuleBinDir)' == '' and '$(GameFolder)' != ''">$(GameFolder)\Modules\$(ModuleId)\bin\Win64_Shipping_Client</GameModuleBinDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AgricultureEstate\AgricultureEstate.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <CoopReference Include="Common;GameInterface;LiteNetLib;protobuf-net;protobuf-net.Core;Autofac" />
+    <Reference Include="@(CoopReference)">
+      <HintPath>$(CoopAssemblyDir)\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Coop's interfaces mention game types, so overload resolution needs the game assemblies. -->
+    <Reference Include="$(BannerlordAssemblyDir)\TaleWorlds.CampaignSystem.dll;$(BannerlordAssemblyDir)\TaleWorlds.Core.dll;$(BannerlordAssemblyDir)\TaleWorlds.Library.dll;$(BannerlordAssemblyDir)\TaleWorlds.ObjectSystem.dll" Condition="'$(BannerlordVersion)' == ''">
+      <HintPath>%(Identity)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <PackageReference Include="Bannerlord.ReferenceAssemblies" Version="$(BannerlordVersion)" PrivateAssets="all" IncludeAssets="compile;build;buildtransitive" Condition="'$(BannerlordVersion)' != ''" />
+  </ItemGroup>
+
+  <!-- Downloads the pinned Coop release once and keeps only the referenced DLLs. -->
+  <Target Name="FetchCoopReferences" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(CoopAssemblyDir)\Common.dll')">
+    <Error Condition="'$(CoopAssemblyDir)' != '$(CoopPinnedAssemblyDir)'" Text="Coop assemblies not found in $(CoopAssemblyDir). Fix CoopAssemblyDir or COOP_ASSEMBLY_DIR, or unset both to download Coop $(CoopVersion)." />
+    <Message Importance="high" Text="Downloading Bannerlord Coop $(CoopVersion) for its compile-time references." />
+    <DownloadFile SourceUrl="$(CoopZipUrl)" DestinationFolder="$(CoopCacheDir)" DestinationFileName="$(CoopZipName)" Retries="3" />
+    <VerifyFileHash File="$(CoopCacheDir)$(CoopZipName)" Algorithm="SHA256" Hash="$(CoopZipSha256)" />
+    <Unzip SourceFiles="$(CoopCacheDir)$(CoopZipName)" DestinationFolder="$(CoopCacheDir)" Include="@(CoopReference->'Coop/bin/Win64_Shipping_Client/%(Identity).dll')" />
+    <Delete Files="$(CoopCacheDir)$(CoopZipName)" />
+    <Error Condition="!Exists('$(CoopAssemblyDir)\Common.dll')" Text="The Coop $(CoopVersion) archive did not contain Coop/bin/Win64_Shipping_Client/Common.dll." />
+  </Target>
+
+  <Target Name="DeployMod" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true'">
+    <Error Condition="'$(GameModuleBinDir)' == ''" Text="Deployment requires GameFolder (or BANNERLORD_GAME_DIR), or an explicit GameModuleBinDir." />
+    <ItemGroup>
+      <CoopAdapterArtifacts Include="$(TargetDir)AgricultureEstate.Coop.dll;$(TargetDir)AgricultureEstate.Coop.pdb" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(CoopAdapterArtifacts.Identity)')" Text="Missing mod artifact: %(CoopAdapterArtifacts.Identity). Build with debug symbols enabled before deployment." />
+    <MakeDir Directories="$(GameModuleBinDir)" />
+    <Copy SourceFiles="@(CoopAdapterArtifacts)" DestinationFolder="$(GameModuleBinDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Deployed the Coop adapter to $(GameModuleBinDir)." />
+  </Target>
+</Project>

@@ -6,9 +6,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../AgricultureEstate/Infrastructure/Patches/SellPrisonersPatch.cs" Link="GameBoundary/SellPrisonersPatch.cs" />
+    <Compile Include="../AgricultureEstate/Infrastructure/Patches/EstatePartyScreenPatch.cs" Link="GameBoundary/EstatePartyScreenPatch.cs" />
     <Compile Include="../AgricultureEstate/Infrastructure/Campaign/EstatePrisonerTransfer.cs" Link="GameBoundary/EstatePrisonerTransfer.cs" />
+    <Compile Include="../AgricultureEstate/Presentation/ViewModels/EstateListVM.cs" Link="GameBoundary/EstateListVM.cs" />
     <ProjectReference Include="../AgricultureEstate.Application/AgricultureEstate.Application.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Lib.Harmony" Version="2.3.5" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
   </ItemGroup>
