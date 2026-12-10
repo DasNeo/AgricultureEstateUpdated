@@ -9,10 +9,10 @@ namespace AgricultureEstate.Infrastructure
     /// </summary>
     internal sealed class BannerlordEstateAccount : IEstateAccount
     {
-        private readonly VillageLand _land;
+        private readonly OwnerEstate _land;
 
         /// <summary>Creates the purse for trades on one estate.</summary>
-        public BannerlordEstateAccount(VillageLand land) => _land = land;
+        public BannerlordEstateAccount(OwnerEstate land) => _land = land;
 
         /// <inheritdoc />
         public int Gold => Hero.MainHero.Gold;

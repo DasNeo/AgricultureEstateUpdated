@@ -25,14 +25,16 @@ namespace AgricultureEstate
     /// </summary>
     internal sealed class EstateSimulation
     {
-        private readonly Func<Dictionary<Settlement, VillageLand>> _getEstates;
+        private readonly Func<IReadOnlyList<OwnerEstate>> _getEstates;
         private readonly Random rng;
-        private Dictionary<Settlement, VillageLand> VillageLands => _getEstates();
+
+        /// <summary>Every owner's estate whose village is known, read fresh for each step.</summary>
+        private IEnumerable<OwnerEstate> Estates => _getEstates().Where(land => land.Village?.Settlement != null);
 
         /// <summary>Creates the simulation.</summary>
-        /// <param name="getEstates">Returns the current estates; read on every tick because loading a save replaces the dictionary.</param>
+        /// <param name="getEstates">Returns every owner's estate; read on every tick because loading a save replaces them.</param>
         /// <param name="random">Source of all random rolls.</param>
-        public EstateSimulation(Func<Dictionary<Settlement, VillageLand>> getEstates, Random random)
+        public EstateSimulation(Func<IReadOnlyList<OwnerEstate>> getEstates, Random random)
         {
             _getEstates = getEstates;
             rng = random;
@@ -66,10 +68,9 @@ namespace AgricultureEstate
             if (!Settings.Instance?.DestroyPlotsOnWar ?? false)
                 return;
             
-            foreach (KeyValuePair<Settlement, VillageLand> entry in VillageLands)
+            foreach (OwnerEstate land in Estates)
             {
-                Village? village = entry.Key.Village;
-                VillageLand land = entry.Value;
+                Village? village = land.Village;
                 IFaction? ownerFaction = village?.Owner?.MapFaction;
                 if (village == null || ownerFaction == null || Hero.MainHero.MapFaction == null)
                     continue;
@@ -108,10 +109,9 @@ namespace AgricultureEstate
         /// </summary>
         private void StartSlaveRebellionTick()
         {
-            foreach (KeyValuePair<Settlement, VillageLand> pair in VillageLands)
+            foreach (OwnerEstate land in Estates)
             {
-                Village village = pair.Key.Village;
-                VillageLand land = pair.Value;
+                Village village = land.Village!;
                 if (land.Prisoners.TotalManCount >= 20 && EstateEconomy.IsChanceHit(rng.Next(1000), land.SlaveRevoltRisk))
                 {
                     Hideout? hideout = SettlementHelper.FindNearestHideoutToSettlement(village.Settlement, MobileParty.NavigationType.Default);
@@ -147,11 +147,11 @@ namespace AgricultureEstate
         /// </summary>
         private void ProjectProgressTick()
         {
-            foreach (var entry in VillageLands)
+            foreach (OwnerEstate land in Estates)
             {
-                if (EstateComposition.CreateManagement(entry.Value).AdvanceProject(EstateConfiguration.ProjectDurationHours)
+                if (EstateComposition.CreateManagement(land).AdvanceProject(EstateConfiguration.ProjectDurationHours)
                     && Hero.MainHero.GetPerkValue(DefaultPerks.Engineering.Foreman))
-                    entry.Key.Village.Hearth += 30f;
+                    land.Village!.Hearth += 30f;
             }
         }
         /// <summary>
@@ -160,9 +160,8 @@ namespace AgricultureEstate
         /// </summary>
         private void CollectGoldTick()
         {
-            foreach (KeyValuePair<Settlement, VillageLand> pair in VillageLands)
+            foreach (OwnerEstate land in Estates)
             {
-                VillageLand land = pair.Value;
                 float rent = EstateIncome.CalculateRent(land);
                 land.LastDayIncome = land.Gold + (int)rent;
                 land.LastDaySales = land.Gold;
@@ -173,17 +172,16 @@ namespace AgricultureEstate
         /// <summary>Applies daily prisoner escapes to estates in villages that are not raided or looted.</summary>
         private void SlaveDeclineTick()
         {
-            foreach (KeyValuePair<Settlement, VillageLand> villageLand in VillageLands)
+            foreach (OwnerEstate land in Estates)
             {
-                Village village = villageLand.Key.Village;
-                VillageLand land = villageLand.Value;
+                Village village = land.Village!;
                 if (land.Prisoners.TotalManCount > 0 && village.VillageState != Village.VillageStates.BeingRaided && village.VillageState != Village.VillageStates.Looted)
                     SlaveDecline(land);
             }
         }
 
         /// <summary>Rolls each prisoner's escape chance once and removes those who escape.</summary>
-        private void SlaveDecline(VillageLand land)
+        private void SlaveDecline(OwnerEstate land)
         {
             if (Settings.Instance?.SlaveDeclineModifier == 0)
                 return;
@@ -208,10 +206,9 @@ namespace AgricultureEstate
         /// </summary>
         private void ProductionTick()
         {
-            foreach (KeyValuePair<Settlement, VillageLand> villageLand in VillageLands)
+            foreach (OwnerEstate land in Estates)
             {
-                Village village = villageLand.Key.Village;
-                VillageLand land = villageLand.Value;
+                Village village = land.Village!;
                 ItemObject? productionItem = null;
                 try
                 {
@@ -229,9 +226,9 @@ namespace AgricultureEstate
                 catch (Exception ex)
                 {
                     EstateLog.Error("Hourly production failed. "
-                        + $"Village: {village?.Name} ({villageLand.Key.StringId}); "
+                        + $"Village: {village?.Name} ({village?.Settlement?.StringId}); "
                         + $"VillageType: {village?.VillageType}; Item: {productionItem?.StringId ?? "none"}; "
-                        + $"Prisoners: {land.Prisoners?.TotalManCount}; SellToMarket: {land.SellToMarket}; "
+                        + $"Prisoners: {land.Prisoners.TotalManCount}; SellToMarket: {land.SellToMarket}; "
                         + $"SlaveProductionScale: {EstateConfiguration.SlaveProductionScale}", ex);
                 }
             }
@@ -246,7 +243,7 @@ namespace AgricultureEstate
         /// <param name="item">The good to produce.</param>
         /// <param name="productionChance">Chance per prisoner, out of 10000 divided by the production scale setting.</param>
         /// <param name="land">The estate producing.</param>
-        private void Produce(int slaves, ItemObject item, float productionChance, VillageLand land)
+        private void Produce(int slaves, ItemObject item, float productionChance, OwnerEstate land)
         {
             int stored = EstateOutput.CountStored(land);
             if (stored >= land.StorageCapacity && !land.SellToMarket)

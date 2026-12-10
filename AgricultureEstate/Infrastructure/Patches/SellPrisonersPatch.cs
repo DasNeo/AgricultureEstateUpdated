@@ -50,7 +50,7 @@ namespace AgricultureEstate
             var sellerPrisoners = sellerParty.PrisonRoster;
             foreach (Village boundVillage in currentSettlement.BoundVillages)
             {
-                if (!AgricultureEstateBehavior.VillageLands.TryGetValue(boundVillage.Settlement, out var land) || !land.BuySlaves)
+                if (!AgricultureEstateBehavior.TryGetEstate(boundVillage.Settlement, AgricultureEstateBehavior.LocalOwnerId, out OwnerEstate land) || !land.BuySlaves)
                     continue;
 
                 // Removes bought prisoners from both rosters: the native sale must not sell or pay for them again.

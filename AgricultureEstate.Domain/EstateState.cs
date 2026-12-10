@@ -11,20 +11,29 @@ namespace AgricultureEstate.Domain
         /// <summary>Developed plots the village still has for sale.</summary>
         public int AvailablePlots { get; set; }
 
-        /// <summary>Developed plots the player owns; each holds up to 10 prisoner workers.</summary>
+        /// <summary>Developed plots this owner has; each holds up to 10 prisoner workers.</summary>
         public int OwnedPlots { get; set; }
 
         /// <summary>Undeveloped plots the village still has for sale.</summary>
         public int AvailableUndevelopedPlots { get; set; }
 
-        /// <summary>Undeveloped plots the player owns, waiting for Land Clearance.</summary>
+        /// <summary>Undeveloped plots this owner has, waiting for Land Clearance.</summary>
         public int OwnedUndevelopedPlots { get; set; }
 
         /// <summary>Prisoners working the estate.</summary>
         public int PrisonerCount { get; set; }
 
-        /// <summary>Completed Increase Patrols upgrades (0 to <see cref="EstateProjects.MaximumPatrolLevel"/>).</summary>
+        /// <summary>
+        /// The village's completed Increase Patrols upgrades (0 to <see cref="EstateProjects.MaximumPatrolLevel"/>).
+        /// Shared by every owner in the village.
+        /// </summary>
         public int PatrolLevel { get; set; }
+
+        /// <summary>
+        /// Increase Patrols projects running or queued by the village's other owners. They count toward
+        /// the village's patrol limit. Read only by the rules; not saved back.
+        /// </summary>
+        public int OtherOwnersPatrolProjects { get; set; }
 
         /// <summary>How many goods the estate stockpile can hold.</summary>
         public int StorageCapacity { get; set; }

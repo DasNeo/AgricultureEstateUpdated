@@ -53,8 +53,9 @@ dotnet build AgricultureEstate.sln -c Debug -p:Platform=x64 -p:DeployToGame=true
 ## Hard rules
 
 ### Save compatibility — never break existing saves
-- `SaveDefiner` base ID `1436500002`, `VillageLand` class ID `1`, and the `Dictionary<Settlement, VillageLand>` container keyed `"_village_land"` must not change.
-- Never renumber, reuse, or remove `[SaveableProperty]`/`[SaveableField]` IDs on `VillageLand` (currently 1–19; next free is **20**). Don't rename or re-namespace saved types.
+- `SaveDefiner` base ID `1436500002`, the class IDs (`VillageLand` 1, `VillageEstate` 2, `OwnerEstate` 3) and the container definitions must not change.
+- Estates are saved as `Dictionary<Settlement, VillageEstate>` under `"_estates_v2"`; each `VillageEstate` holds its owners' `OwnerEstate`s by owner ID. `VillageLand` under `"_village_land"` is the old format: only loaded and converted once (`VillageLand.ToVillageEstate`), never written. Keep it registered so old saves load.
+- Never renumber, reuse, or remove `[SaveableProperty]`/`[SaveableField]` IDs on saved types: `VillageLand` 1–19 (frozen), `VillageEstate` 1–7 (next free **8**), `OwnerEstate` 1–13 (next free **14**). Don't rename or re-namespace saved types.
 - New saved state: add a new ID, and make the code tolerate the default/null value an old save will load with (see `_plot_settings_initialized` for the pattern).
 - New saved types need their own class ID in `SaveDefiner` and any new container definitions.
 - Call out any persistence change explicitly in the PR description.

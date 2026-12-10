@@ -309,7 +309,7 @@ Variations to cover in tests:
 
 **Persistence**, which must stay save-compatible (see CLAUDE.md):
 
-- Per-estate fields (budget, withdrawal reserve, steward data, policies, order reserve quantities) are added to `VillageLand` starting at saveable ID **20**. Every field must tolerate its default value when an old save loads.
+- Per-estate fields (budget, withdrawal reserve, steward data, policies, order reserve quantities) are added to `OwnerEstate` starting at saveable ID **14**. Every field must tolerate its default value when an old save loads. (Updated 2026-12-10: `VillageLand` is now the frozen old save format; per-owner estates are saved as `OwnerEstate`.)
 - Business-wide state (opportunities, reputation, region shortage state) goes in a new saved type with its own class ID and container definition.
 - Retiring `DestroyPlotsOnWar` changes behavior only; no saved data is involved.
 

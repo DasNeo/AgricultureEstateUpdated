@@ -1,6 +1,5 @@
-using System.Collections.Generic;
+using AgricultureEstate.Domain;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Localization;
 
 namespace AgricultureEstate
@@ -15,7 +14,7 @@ namespace AgricultureEstate
     {
         /// <summary>
         /// Postfix on <c>DefaultClanFinanceModel.CalculateClanIncomeInternal</c>: adds today's rent
-        /// and the last day's production sales of all estates to the player clan's income.
+        /// and the last day's production sales of the main hero's estates (<see cref="EstateOwners.Host"/>) to the player clan's income.
         /// </summary>
         private static void Postfix(Clan clan, ref ExplainedNumber goldChange, bool applyWithdrawals = false, bool includeDetails = false)
         {
@@ -23,9 +22,8 @@ namespace AgricultureEstate
             {
                 float rent = 0f;
                 float slaveIncome = 0f;
-                foreach (KeyValuePair<Settlement, VillageLand> entry in AgricultureEstateBehavior.VillageLands)
+                foreach (OwnerEstate land in AgricultureEstateBehavior.OwnedBy(EstateOwners.Host))
                 {
-                    VillageLand land = entry.Value;
                     float landRent = EstateIncome.CalculateRent(land);
                     rent += landRent;
                     // Sales are tracked per estate so a rent change during the day cannot cancel them out.

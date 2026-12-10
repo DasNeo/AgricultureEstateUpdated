@@ -13,10 +13,10 @@ namespace AgricultureEstate
         /// <summary>Inner width of the project bar in EstateTuple.xml.</summary>
         private const float ProjectBarWidth = 188f;
 
-        private readonly VillageLand _village_land;
+        private readonly OwnerEstate _village_land;
 
         /// <summary>Creates the row for an estate.</summary>
-        public EstateEntryVM(VillageLand land)
+        public EstateEntryVM(OwnerEstate land)
         {
             this._village_land = land;
             this.Entry = CreateEntry(land);
@@ -26,7 +26,7 @@ namespace AgricultureEstate
         public LedgerEntry Entry { get; }
 
         /// <summary>Reads an estate's figures from the game.</summary>
-        internal static LedgerEntry CreateEntry(VillageLand land)
+        internal static LedgerEntry CreateEntry(OwnerEstate land)
         {
             bool hasProject = land.CurrentProject != EstateProjects.None;
             return new LedgerEntry

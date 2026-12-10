@@ -1,3 +1,4 @@
+using AgricultureEstate.Domain;
 using AgricultureEstate.l18n;
 using System;
 using System.Collections.Generic;
@@ -21,12 +22,38 @@ namespace AgricultureEstate
     public class AgricultureEstateBehavior : CampaignBehaviorBase
     {
         /// <summary>
-        /// Every village estate in the current campaign, keyed by village settlement.
-        /// Saved under the key <c>"_village_land"</c>; the key and type must not change.
+        /// Every village estate in the current campaign, keyed by village settlement. Saved under the
+        /// key <c>"_estates_v2"</c>; the key and type must not change.
         /// </summary>
-        public static Dictionary<Settlement, VillageLand> VillageLands = new Dictionary<Settlement, VillageLand>();
+        public static Dictionary<Settlement, VillageEstate> Estates = new Dictionary<Settlement, VillageEstate>();
 
-        private readonly EstateSimulation _simulation = new EstateSimulation(() => VillageLands, new Random());
+        /// <summary>
+        /// The owner ID of the player on this machine. Always <see cref="EstateOwners.Host"/> for now:
+        /// estates are turned off for Coop guests.
+        /// </summary>
+        public static string LocalOwnerId => EstateOwners.Host;
+
+        /// <summary>Every owner's estate in every village; what the simulation runs on.</summary>
+        internal static IEnumerable<OwnerEstate> AllOwnerEstates => Estates.Values.SelectMany(estate => estate.Owners);
+
+        /// <summary>Returns the estates of one owner, one per village where they have one.</summary>
+        internal static IEnumerable<OwnerEstate> OwnedBy(string ownerId) =>
+            Estates.Values.Select(estate => estate.Find(ownerId)).Where(owner => owner != null)!;
+
+        /// <summary>Returns an owner's registered estate in a village, if they have one.</summary>
+        internal static bool TryGetEstate(Settlement settlement, string ownerId, out OwnerEstate land)
+        {
+            land = null!;
+            if (Estates == null || !Estates.TryGetValue(settlement, out VillageEstate estate))
+                return false;
+            OwnerEstate? owner = estate.Find(ownerId);
+            if (owner == null)
+                return false;
+            land = owner;
+            return true;
+        }
+
+        private readonly EstateSimulation _simulation = new EstateSimulation(() => AllOwnerEstates.ToList(), new Random());
 
         public override void RegisterEvents()
         {
@@ -40,7 +67,7 @@ namespace AgricultureEstate
 
         private void OnNewGameCreated(CampaignGameStarter campaignGameStarter)
         {
-            VillageLands.Clear();
+            Estates.Clear();
         }
 
         /// <summary>Hands prisoners to the estate when a lord enters its village; see <see cref="EstatePrisonerTransfer.OnPartyEnteredVillage"/>.</summary>
@@ -52,8 +79,8 @@ namespace AgricultureEstate
         private void HourlyTick()
         {
             RefreshVillageIconsOnGrowthToggle();
-            foreach (VillageLand land in VillageLands.Values)
-                land.ApplyPlotAvailabilitySettings();
+            foreach (VillageEstate estate in Estates.Values)
+                estate.ApplyPlotAvailabilitySettings();
             _simulation.HourlyTick();
         }
 
@@ -85,46 +112,82 @@ namespace AgricultureEstate
             }, (args) => EstateScreenController.CreateVMLayer(), false, 1, false);
 
         /// <summary>
-        /// Returns the estate for a village settlement. A village without one gets a new, empty estate
-        /// that is not registered: it is neither simulated nor saved until <see cref="Register"/> is called,
-        /// so merely opening Land Management leaves nothing behind.
+        /// Returns an owner's estate in a village. If they have none, returns a new, empty one that is
+        /// not registered: it is neither simulated nor saved until <see cref="Register"/> is called, so
+        /// merely opening Land Management leaves nothing behind. A preview in a village nobody owns land
+        /// in also gets an unregistered village estate.
         /// </summary>
-        public static VillageLand FindOrPreviewVillageLand(Settlement settlement) =>
-            VillageLands.TryGetValue(settlement, out VillageLand land) ? land : new VillageLand(settlement.Village);
-
-        /// <summary>Registers an estate from <see cref="FindOrPreviewVillageLand"/> once the player changes it. Does nothing if it is registered.</summary>
-        public static void Register(VillageLand land)
+        public static OwnerEstate FindOrPreviewEstate(Settlement settlement, string ownerId)
         {
-            Settlement? settlement = land.Village?.Settlement;
-            if (settlement != null && !VillageLands.ContainsKey(settlement))
-                VillageLands.Add(settlement, land);
+            if (!Estates.TryGetValue(settlement, out VillageEstate estate))
+                estate = new VillageEstate(settlement.Village);
+            return estate.Find(ownerId) ?? new OwnerEstate(estate, ownerId);
         }
 
         /// <summary>
-        /// Saves or loads <see cref="VillageLands"/> under <c>"_village_land"</c>. Saving leaves out
-        /// untouched estates; loading repairs each estate (<see cref="VillageLand.RepairAfterLoad"/>).
+        /// Registers an estate from <see cref="FindOrPreviewEstate"/> once the player changes it, with its
+        /// village estate if that is new. Does nothing if it is registered.
+        /// </summary>
+        public static void Register(OwnerEstate land)
+        {
+            Settlement? settlement = land.Village?.Settlement;
+            if (settlement == null)
+                return;
+            if (!Estates.TryGetValue(settlement, out VillageEstate estate))
+            {
+                estate = land.Shared;
+                Estates.Add(settlement, estate);
+            }
+            estate.Add(land);
+        }
+
+        /// <summary>
+        /// Saves or loads <see cref="Estates"/> under <c>"_estates_v2"</c>. A save without that key is
+        /// from an older version and is converted once from <c>"_village_land"</c> (<see cref="VillageLand.ToVillageEstate"/>),
+        /// with all its land as the main hero's; the old key is never written. Saving leaves out
+        /// untouched estates; loading repairs each one (<see cref="VillageEstate.RepairAfterLoad"/>).
         /// Both drop estates whose village no longer has an owner.
         /// </summary>
         public override void SyncData(IDataStore dataStore)
         {
             if (dataStore.IsSaving)
-                VillageLands = VillageLands.Where(pair => pair.Value != null && !pair.Value.IsUntouched)
+                Estates = Estates.Where(pair => pair.Key != null && pair.Value != null && !pair.Value.PruneForSave())
                     .ToDictionary(pair => pair.Key, pair => pair.Value);
 
-            if (!dataStore.SyncData<Dictionary<Settlement, VillageLand>>("_village_land", ref VillageLands))
-                VillageLands.Clear();
+            Dictionary<Settlement, VillageEstate> estates = Estates;
+            bool synced = dataStore.SyncData("_estates_v2", ref estates);
+            if (dataStore.IsLoading)
+                estates = synced && estates != null ? estates : LoadOldSaveFormat(dataStore);
 
-            Dictionary<Settlement, VillageLand> newVillageLands = new Dictionary<Settlement, VillageLand>();
-            foreach (var vil in VillageLands)
+            var kept = new Dictionary<Settlement, VillageEstate>();
+            foreach (KeyValuePair<Settlement, VillageEstate> entry in estates)
             {
-                if (vil.Key == null || vil.Value == null)
+                if (entry.Key == null || entry.Value == null)
                     continue;
                 if (dataStore.IsLoading)
-                    vil.Value.RepairAfterLoad(vil.Key);
-                if (!(vil.Value.Village?.Owner is null))
-                    newVillageLands.Add(vil.Key, vil.Value);
+                    entry.Value.RepairAfterLoad(entry.Key);
+                if (!(entry.Value.Village?.Owner is null))
+                    kept.Add(entry.Key, entry.Value);
             }
-            VillageLands = newVillageLands;
+            Estates = kept;
+        }
+
+        /// <summary>
+        /// Reads the estates of a save from before <c>"_estates_v2"</c> and converts them, or returns none
+        /// if the save has no estates at all.
+        /// </summary>
+        private static Dictionary<Settlement, VillageEstate> LoadOldSaveFormat(IDataStore dataStore)
+        {
+            var oldEstates = new Dictionary<Settlement, VillageLand>();
+            var estates = new Dictionary<Settlement, VillageEstate>();
+            if (!dataStore.SyncData("_village_land", ref oldEstates) || oldEstates == null)
+                return estates;
+            foreach (KeyValuePair<Settlement, VillageLand> entry in oldEstates)
+            {
+                if (entry.Key != null && entry.Value != null)
+                    estates[entry.Key] = entry.Value.ToVillageEstate(entry.Key);
+            }
+            return estates;
         }
     }
 }

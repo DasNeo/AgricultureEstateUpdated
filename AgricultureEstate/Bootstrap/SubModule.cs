@@ -25,7 +25,7 @@ namespace AgricultureEstate
             if (CoopSession.IsGuest)
             {
                 // No menu, simulation or saving; drop estates left from an earlier game this session.
-                AgricultureEstateBehavior.VillageLands.Clear();
+                AgricultureEstateBehavior.Estates.Clear();
                 return;
             }
             ((CampaignGameStarter)gameStarterObject).AddBehavior(new AgricultureEstateBehavior());

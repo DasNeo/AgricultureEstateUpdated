@@ -86,6 +86,17 @@ namespace AgricultureEstate.Tests
         }
 
         [Fact]
+        public void PatrolLimitIncludesOtherOwnersProjects()
+        {
+            var adapter = new MemoryAdapter(50000);
+            adapter.State.PatrolLevel = 6;
+            adapter.State.OtherOwnersPatrolProjects = 1;
+            Assert.Equal(EstateCommandResult.Success, Create(adapter).StartProject(EstateProjects.IncreasePatrols, 0, false));
+            Assert.Equal(EstateCommandResult.MaximumPatrolLevel, Create(adapter).StartProject(EstateProjects.IncreasePatrols, 0, false));
+            Assert.Equal(1, adapter.Transactions);
+        }
+
+        [Fact]
         public void UpgradeLimitsIncludeActiveAndQueuedProjects()
         {
             var adapter = new MemoryAdapter(50000);
@@ -254,7 +265,8 @@ namespace AgricultureEstate.Tests
             {
                 AvailablePlots = State.AvailablePlots, AvailableUndevelopedPlots = State.AvailableUndevelopedPlots,
                 OwnedPlots = State.OwnedPlots, OwnedUndevelopedPlots = State.OwnedUndevelopedPlots,
-                PrisonerCount = State.PrisonerCount, PatrolLevel = State.PatrolLevel, StorageCapacity = State.StorageCapacity,
+                PrisonerCount = State.PrisonerCount, PatrolLevel = State.PatrolLevel,
+                OtherOwnersPatrolProjects = State.OtherOwnersPatrolProjects, StorageCapacity = State.StorageCapacity,
                 CurrentProject = State.CurrentProject, ProjectProgress = State.ProjectProgress,
                 ProjectQueue = new Queue<string>(State.ProjectQueue)
             };

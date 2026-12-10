@@ -29,10 +29,10 @@ namespace AgricultureEstate
                 || village.VillageState != Village.VillageStates.Normal)
                 return;
 
-            if (AgricultureEstateBehavior.VillageLands != null
-                && AgricultureEstateBehavior.VillageLands.TryGetValue(village.Settlement, out VillageLand land))
+            if (AgricultureEstateBehavior.Estates != null
+                && AgricultureEstateBehavior.Estates.TryGetValue(village.Settlement, out VillageEstate estate))
             {
-                float bonus = VillageGrowth.LandClearanceBonus(land.AvaliblePlots + land.OwnedPlots, land.StartingDevelopedPlots);
+                float bonus = VillageGrowth.LandClearanceBonus(estate.TotalDevelopedPlots, estate.StartingDevelopedPlots);
                 if (bonus > 0f)
                     __result.Add(bonus, LandClearanceText);
             }
