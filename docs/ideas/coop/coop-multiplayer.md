@@ -24,10 +24,10 @@ From Coop v0.1.9's `GameInterface.dll` patches:
 | AE touches | Synced by Coop? |
 | --- | --- |
 | Gold (`GiveGoldAction`) | Host only: on a guest, `Actions.Patches.GiveGoldActionPatches` skips it (`return ModInformation.IsServer`); nothing is forwarded |
-| Prisoner sales (`SellPrisonersAction`) | Yes |
-| Party prisoner and troop rosters | Yes (`TroopRosters`) |
-| Item rosters (estate goods, party inventory) | Yes (`ItemRosters`) |
-| Village hearth | Unknown: a `Villages` service exists, no hearth patch found |
+| Prisoner sales (`SellPrisonersAction`) | Host only: skipped on a guest (`return ModInformation.IsServer`), not forwarded |
+| Party prisoner and troop rosters | Host changes are broadcast. A guest change applies locally only and Coop logs an error, so it desyncs |
+| Item rosters (estate goods, party inventory) | Same as troop rosters: host broadcasts, guest changes stay local |
+| Village hearth | Auto-synced (`Settlements/VillageSync.cs`): host writes are broadcast; a guest write applies locally only and is logged as an error |
 | Clan income | Computed on the server; per-member gold through `IClanFinance` |
 | AE's estate data (`VillageLand`) | No |
 | AE's daily and hourly ticks | Run on every machine |
@@ -46,8 +46,8 @@ From Coop v0.1.9's `GameInterface.dll` patches:
 **Proposed:** the host owns all estate data and runs the simulation; clients send requests and display what the host tells them.
 
 1. **Saved owner.** Each estate records its owner hero.
-   - Option A: per-owner records inside `VillageLand` as a new saved type (new class ID) in field 20. Old saves load with the list empty; existing plots count as the host's.
-   - Option B: a second container under a new save key for estates owned by other players; `"_village_land"` stays the host's.
+   - **Confirmed (Option A):** per-owner records inside `VillageLand` as a new saved type (new class ID) in field 20. Old saves load with the list empty; existing plots count as the host's.
+   - Option B (not chosen): a second container under a new save key for estates owned by other players; `"_village_land"` stays the host's.
 2. **Client requests.** Buy, sell, start project, transfer prisoners and change settings are sent to the host as messages. The host validates and applies them, then broadcasts the result.
 3. **Host-only simulation.** Daily and hourly ticks run only on the host, for every owner. Clients skip them.
 4. **Estate data for clients.** A client receives its estates (or all estates) on join and an update after each change.
@@ -66,15 +66,17 @@ Each client keeps its own estates in a local file, outside the campaign save, an
 
 ## Open questions
 
-1. Option A or B for saving the owner?
-2. Compile-time Coop adapter assembly, or reflection only? An adapter would need Coop's assemblies at build time in CI.
-3. ~~Does the server accept `GiveGoldAction` requested by a client?~~ Answered 2026-12-10: no, a guest's `GiveGoldAction` is skipped and not forwarded. All gold changes must happen on the host. Roster changes from a guest are still unchecked.
-4. Is village hearth synced? Check `Services.Villages`. If not, should hearth effects run only on the host?
-5. Do clients see all estates (e.g. on nameplates) or only their own?
-6. Plot availability is shared per village: first come, first served?
+1. ~~Option A or B for saving the owner?~~ **Confirmed 2026-12-10:** Option A.
+2. Compile-time Coop adapter assembly, or reflection only? **Partly answered 2026-12-10:** AE can send its own messages. Coop registers every `[ProtoContract]` type in any loaded assembly with an ID derived from its full name (`Common.Serialization.SerializableTypeMapper`), and `INetwork` (`Send`, `SendAll`) and `IMessageBroker` (`Publish`, `Subscribe`) are public and resolvable via `GameInterface.ContainerProvider`. Messages must implement `Common.Messaging.IMessage`, which needs a compile-time reference to Coop's `Common.dll`. **Proposed:** a separate optional assembly (`AgricultureEstate.Coop.dll`) loaded only when Coop is present, so `AgricultureEstate.dll` keeps no Coop reference. Still open: how CI gets Coop's assemblies to build it, and that a received network message reaches `IMessageBroker` subscribers (not yet checked).
+3. ~~Does the server accept changes requested by a client?~~ **Answered 2026-12-10:** no. Gold and prisoner sales are skipped on a guest; roster changes apply locally only. Every game-state change AE makes must run on the host.
+4. ~~Is village hearth synced?~~ **Answered 2026-12-10:** yes, from the host only. Hearth effects must run on the host.
+5. ~~Do clients see all estates or only their own?~~ **Confirmed 2026-12-10:** only their own.
+6. ~~Plot availability shared per village, first come, first served?~~ **Confirmed 2026-12-10:** yes.
 
 ## Decision log
 
 - **2026-12-10, confirmed:** Coop stays an optional dependency; no Coop DLLs ship with AE (PR #37).
 - **2026-12-10, confirmed:** A saved owner alone isn't enough; the host must also learn about client actions.
 - **2026-12-10, found:** Coop v0.1.9 runs `GiveGoldAction` only on the host, so guests are neither charged by AE nor paid estate income.
+- **2026-12-10, found:** Prisoner sales, roster changes and hearth changes are also host-authoritative in Coop v0.1.9. AE can register its own network messages with Coop, but needs a compile-time reference to Coop's `Common.dll` for them.
+- **2026-12-10, confirmed:** Owner saved as per-owner records inside `VillageLand` (Option A); players see only their own estates; plots in a village are shared, first come, first served.
