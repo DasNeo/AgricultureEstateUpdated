@@ -1,0 +1,78 @@
+# Estates in Bannerlord Coop
+
+Status: collaborative draft, started 2026-12-10. **Confirmed** marks decisions agreed with the maintainer; **Proposed** marks suggestions awaiting agreement. This document does not authorize implementation.
+
+## Summary
+
+AgricultureEstate runs alongside the Bannerlord Coop mod (module `Coop`), but only the host's estates work properly. Coop syncs the game's own data, not AE's. When a client buys plots, only the client's copy of AE's data changes: the host sees the gold leave, but not what it bought, and the purchase is lost when the client reconnects.
+
+The goal is for every player in a Coop session to own and run their own estates, saved in the host's campaign.
+
+## Current state
+
+**Confirmed** (PR #37):
+
+- Coop is an optional dependency. AE has no reference to Coop and ships none of its DLLs.
+- Coop skips `DefaultClanFinanceModel.CalculateClanIncomeInternal` and computes income in `DefaultClanFinanceModelInterface.CalculateClanIncomeInternal`. AE's income postfix moves there when Coop is loaded, so the host is paid estate income.
+
+Verified against Coop v0.1.9 by reflection, not yet in-game.
+
+## What Coop syncs
+
+From Coop v0.1.9's `GameInterface.dll` patches:
+
+| AE touches | Synced by Coop? |
+| --- | --- |
+| Gold (`GiveGoldAction`) | Yes, through `Actions.Patches.GiveGoldActionPatches` |
+| Prisoner sales (`SellPrisonersAction`) | Yes |
+| Party prisoner and troop rosters | Yes (`TroopRosters`) |
+| Item rosters (estate goods, party inventory) | Yes (`ItemRosters`) |
+| Village hearth | Unknown: a `Villages` service exists, no hearth patch found |
+| Clan income | Computed on the server; per-member gold through `IClanFinance` |
+| AE's estate data (`VillageLand`) | No |
+| AE's daily and hourly ticks | Run on every machine |
+
+## Problems
+
+1. **No owner.** `VillageLand` doesn't record who owns it; all code assumes `Hero.MainHero`, which is a different hero on each machine.
+2. **One estate per village.** Estates are saved as `Dictionary<Settlement, VillageLand>` under `"_village_land"`, which must not change. Two players can't own land in the same village.
+3. **Host doesn't see client actions.** Buying, selling, projects and prisoner transfers run only on the acting player's machine.
+4. **Simulation runs everywhere.** Each machine ticks its own estates, and the resulting gold and roster changes go through Coop's sync. That can double-apply or be rejected.
+5. **Client income isn't paid.** On the server the income postfix only pays the host's clan.
+
+## Proposed design
+
+**Proposed:** the host owns all estate data and runs the simulation; clients send requests and display what the host tells them.
+
+1. **Saved owner.** Each estate records its owner hero.
+   - Option A: per-owner records inside `VillageLand` as a new saved type (new class ID) in field 20. Old saves load with the list empty; existing plots count as the host's.
+   - Option B: a second container under a new save key for estates owned by other players; `"_village_land"` stays the host's.
+2. **Client requests.** Buy, sell, start project, transfer prisoners and change settings are sent to the host as messages. The host validates and applies them, then broadcasts the result.
+3. **Host-only simulation.** Daily and hourly ticks run only on the host, for every owner. Clients skip them.
+4. **Estate data for clients.** A client receives its estates (or all estates) on join and an update after each change.
+5. **Income per owner.** The income postfix pays each owner's clan, not only `Hero.MainHero.Clan`.
+6. **Single player unchanged.** Without Coop, AE behaves exactly as today: the owner is the main hero and no messages are sent.
+
+## Alternative: local estates per player
+
+Each client keeps its own estates in a local file, outside the campaign save, and pays itself with `GiveGoldAction`. **Proposed:** reject it, because the host never knows who owns what, plot counts differ per player, and client hearth changes would desync. Kept here for reference.
+
+## Implementation notes
+
+- Coop's messaging is in `GameInterface` / `Common` (message broker, `ContainerProvider`). Using it means either a compile-time reference to Coop assemblies in a separate optional adapter assembly, or reflection. Neither is decided.
+- Domain and Application stay game-independent: ownership becomes part of `EstateState`; Coop messaging lives in the game project (or a Coop adapter).
+- New `SaveableProperty` IDs start at 20. Any persistence change is called out in its PR.
+
+## Open questions
+
+1. Option A or B for saving the owner?
+2. Compile-time Coop adapter assembly, or reflection only? An adapter would need Coop's assemblies at build time in CI.
+3. Does the server accept `GiveGoldAction` and roster changes requested by a client? Needs `GameInterface.dll` decompiled (`Services.Actions.Patches.GiveGoldActionPatches`, `Services.Clans.ClanFinance`).
+4. Is village hearth synced? Check `Services.Villages`. If not, should hearth effects run only on the host?
+5. Do clients see all estates (e.g. on nameplates) or only their own?
+6. Plot availability is shared per village: first come, first served?
+
+## Decision log
+
+- **2026-12-10, confirmed:** Coop stays an optional dependency; no Coop DLLs ship with AE (PR #37).
+- **2026-12-10, confirmed:** A saved owner alone isn't enough; the host must also learn about client actions.
