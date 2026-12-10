@@ -13,9 +13,10 @@ The goal is for every player in a Coop session to own and run their own estates,
 **Confirmed** (PR #37):
 
 - Coop is an optional dependency. AE has no reference to Coop and ships none of its DLLs.
-- Coop skips `DefaultClanFinanceModel.CalculateClanIncomeInternal` and computes income in `DefaultClanFinanceModelInterface.CalculateClanIncomeInternal`. AE's income postfix moves there when Coop is loaded, so the host is paid estate income.
+- The host is paid estate income without any Coop-specific patch: Coop's prefix skips `DefaultClanFinanceModel.CalculateClanIncomeInternal`, but Harmony still runs AE's postfix on it (checked with Harmony 2.3.5). An earlier version of PR #37 retargeted the postfix to `DefaultClanFinanceModelInterface.CalculateClanIncomeInternal`, as the `1.4.7.3 COOP` Nexus build did; that was dropped because it was unnecessary and lost income in single player with Coop enabled (Coop only redirects during a session).
+- Estates are host-only. On a guest (Coop session active, `Common.ModInformation.IsServer` false), AE doesn't add its campaign behavior: no Land Management menu, no simulation, no saving.
 
-Verified against Coop v0.1.9 by reflection, not yet in-game.
+Guest detection checked against Coop v0.1.9's DLLs outside the game; not yet tested in-game.
 
 ## What Coop syncs
 
@@ -81,3 +82,4 @@ Each client keeps its own estates in a local file, outside the campaign save, an
 - **2026-12-10, found:** Prisoner sales, roster changes and hearth changes are also host-authoritative in Coop v0.1.9. AE can register its own network messages with Coop, but needs a compile-time reference to Coop's `Common.dll` for them.
 - **2026-12-10, confirmed:** Owner saved as per-owner records inside `VillageLand` (Option A); players see only their own estates; plots in a village are shared, first come, first served.
 - **2026-12-10, confirmed:** The Coop team (Joke/Garrett, Coop Discord) allows using their source and DLLs for compatibility patches, so CI may build against Coop's DLLs.
+- **2026-12-10, confirmed:** Until full multiplayer support, AE is host-only in Coop: it turns itself off for guests (PR #37).

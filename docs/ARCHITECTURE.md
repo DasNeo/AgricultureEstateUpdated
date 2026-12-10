@@ -32,6 +32,7 @@ Folders are organizational only; most types live in the flat `AgricultureEstate`
 
 ### Bootstrap
 - `SubModule` — entry point named in `_Module/SubModule.xml`. Applies attribute Harmony patches on load, adds `AgricultureEstateBehavior` for campaign games, and manually (re)applies the clan-finance postfix after game init.
+- Bannerlord Coop (optional, no reference): estates are host-only. `CoopSession.IsGuest` (`Infrastructure/CoopSession.cs`) detects a joined Coop session by reflection, and `SubModule` then skips `AgricultureEstateBehavior`, so guests get no menu, simulation or saving. The clan-finance postfix needs no Coop handling: Coop's prefix skips the vanilla method, but Harmony still runs our postfix. Design for full multiplayer: [docs/ideas/coop/coop-multiplayer.md](ideas/coop/coop-multiplayer.md).
 - `EstateComposition` — builds an `EstateManagement` for a `VillageLand`, wiring `VillageLandStore`, `BannerlordEstateAccount`, and prices from `EstateConfiguration`.
 
 ### Campaign
@@ -51,7 +52,7 @@ Folders are organizational only; most types live in the flat `AgricultureEstate`
 ### Harmony patches (`Infrastructure/Patches`)
 | Patch | Target | Purpose |
 | --- | --- | --- |
-| `ClanFiancePatch` (manual) | `DefaultClanFinanceModel.CalculateClanIncomeInternal` postfix; with Bannerlord Coop loaded, Coop's `DefaultClanFinanceModelInterface.CalculateClanIncomeInternal` instead (picked by `ClanIncomePatchTarget` by type name; no Coop reference) | Adds estate rent and production sales lines to clan income. Coop skips the vanilla method with a prefix, so the postfix must sit on Coop's replacement. |
+| `ClanFiancePatch` (manual) | `DefaultClanFinanceModel.CalculateClanIncomeInternal` postfix | Adds estate rent and production sales lines to clan income. |
 | `SellPrisonersPatch` | `SellPrisonersAction.ApplyForAllPrisoners` / `ApplyForSelectedPrisoners` prefix | Lets estates with **Buy Slaves** buy eligible prisoners when a lord sells them at the bound town/castle. Unit-tested via `PrisonerSaleGameDoubles`. |
 | `HearthLevelPatch` | `Village.GetHearthLevel` prefix | Extends hearth levels above 1000 hearths (estates can raise hearths, e.g. Foreman perk). |
 | `PartyNamePlatePatch` | `SettlementNameplateVM.RefreshBindValues` postfix | Adds a production icon to the nameplate of villages where the player owns land. |

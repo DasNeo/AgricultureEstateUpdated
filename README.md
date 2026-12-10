@@ -12,7 +12,9 @@ Buy land in Bannerlord villages and build an estate that earns rent or produces 
 4. Enable AgricultureEstate and its dependencies in the launcher. Load Harmony and MCM before AgricultureEstate, and place AgricultureEstate after the base game modules.
 5. Start a single-player campaign or load your campaign, then visit a village and select **Land Management**.
 
-The mod also runs alongside the **Bannerlord Coop** mod. Coop is optional; when you use it, load Coop before AgricultureEstate so estate rent and production sales still reach your clan income.
+### Bannerlord Coop
+
+AgricultureEstate runs alongside the **Bannerlord Coop** mod, which is optional. In a Coop session, estates work for the **host only**: Coop applies gold, prisoner and village changes only from the host, so for players who join, AgricultureEstate turns itself off and **Land Management** does not appear. Every player still needs AgricultureEstate installed, because Coop requires matching mod lists.
 
 Keep a backup of your campaign save before updating the mod or changing your mod list. Check the release notes for compatibility information.
 
