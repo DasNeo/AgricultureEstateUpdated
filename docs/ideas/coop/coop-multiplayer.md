@@ -33,6 +33,18 @@ From Coop v0.1.9's `GameInterface.dll` patches:
 | AE's estate data (`VillageLand`) | No |
 | AE's daily and hourly ticks | Run on every machine |
 
+## Coop players and clans
+
+From Coop v0.1.9's `GameInterface.dll` and `Coop.Core.dll` (decompiled, not tested in-game):
+
+- **Player clans survive their hero's death.** `KillCharacterActionPatches` skips `DestroyClanAction` for player clans (`Clan.IsPlayerClan()`, which checks Coop's `PlayerManager`). It asks the player to choose an heir from the same clan (`PlayerHeirSelectionRequested`, `HeirSelectionHandler`).
+- **A player can join another clan** (`ClanJoinRules`), through a party interaction or marriage (`PlayerMarriageRules`). Only a player who is the sole player in their clan can join, and only the clan leader can be asked. Joining moves the clan's lords and companions to the target clan. Workshops, caravans and alleys go to the target clan's leader. So two or more players can share one clan.
+- **A player can leave a clan** (`ClanLeaveRules`) if they aren't its leader. They return to their original clan and become its leader.
+- **Coop identifies a player by a controller ID** (`Player.ControllerId`). For a guest it's their platform user ID (`ControllerIdProvider.SetControllerAsPlatformId`, `PlatformServices.UserId`). For the host it's always `"Server"` (`CoopServer.ServerControllerId`); the host's platform ID isn't used. `PlayerManager` maps each controller ID to the player's current hero, party and clan. After an heir takes over, Coop replaces the `Player` but keeps the controller ID.
+- **A returning guest is matched only by controller ID** (`ResolveCharacterState`): Coop gives back their hero, clan and party, or creates a new character if the ID is unknown. Joining from another account or platform means a new character. Coop's Steam ban list uses the same ID.
+- **Player registrations are saved by the host** in a `.json` file beside the campaign save (`CoopSaveManager`).
+- **The host role can't be handed over.** The host plays the campaign's main hero, and the campaign and the `.json` stay on the host's machine. Coop's `CoopSessionMigrator` only moves a dead player's data to their heir. Another player can only host after being sent both files by hand, and then plays the original host's character. That's an edge case, not something to design around: the `"host"` owner's estates stay with the main hero either way.
+
 ## Problems
 
 1. **No owner.** `VillageLand` doesn't record who owns it; all code assumes `Hero.MainHero`, which is a different hero on each machine.
@@ -46,14 +58,23 @@ From Coop v0.1.9's `GameInterface.dll` patches:
 
 **Proposed:** the host owns all estate data and runs the simulation; clients send requests and display what the host tells them.
 
-1. **Saved owner.** Each estate records its owner hero.
-   - **Confirmed (Option A):** per-owner records inside `VillageLand` as a new saved type (new class ID) in field 20. Old saves load with the list empty; existing plots count as the host's.
+1. **Saved owner.** Each estate records its owner.
+   - **Confirmed 2026-12-10:** the owner is a player ID, saved as a string.
+     - **Host:** `"host"` in the host's save, for single player and for the Coop host alike. Coop's host ID, `"Server"`, maps to it, so a single-player save carries over unchanged when hosted in Coop, and back. These estates belong to the campaign's main hero, whoever plays it.
+     - **Guest:** their Coop controller ID, which is their platform user ID (the Steam ID on Steam).
+     - **Income:** paid to the owner's current clan. For the host that's `Clan.PlayerClan`; for a guest it's looked up through Coop's `PlayerManager` (`Player.ClanId`). War seizure checks the faction of that clan.
+     - **Clan changes:** a player who joins or leaves a clan keeps their estates, so estates never merge.
+     - **No ID:** if Coop has no ID for a guest (it logs an error and leaves it null when the platform gives none), AE refuses estate actions for that player instead of saving land without an owner.
+   - Superseded (confirmed and replaced 2026-12-10): the owner is a `Clan`. Replaced because Coop lets players join and leave each other's clans, so a clan owner would need estates merged on join and lost on leave. A hero owner was rejected before that, because heroes die.
+   - **Confirmed 2026-12-10:** Increase Patrols is shared by the village. The patrol level belongs to the village, and every owner there benefits. Everything else stays with each owner: owned plots, prisoners, stockpile, storage, Land Clearance and Expand Storehouse, the project queue, sell-to-market, auto-buy, income.
+   - **Proposed (replaces Option A):** new saved types. `VillageEstate` holds the village's shared state: plots for sale, the applied plot settings, the patrol level. `OwnerEstate` holds one owner's part, keyed by the owner's player ID. Each gets a new class ID, saved under a new container key (for example `"_estates_v2"`). On load, `"_estates_v2"` is used if present. Otherwise `"_village_land"` is converted once, with `"host"` as owner. The old `VillageLand` type and its key stay registered, so old saves keep loading. Still open: whether to also write the host's estate to `"_village_land"` for a few releases, so an older AE version can still load the host's land.
+   - Superseded Option A (confirmed earlier on 2026-12-10, reopened the same day): per-owner records inside `VillageLand` in field 20, with fields 1–19 as the host's estate. Reopened because it keeps village and owner data mixed in one saved type.
    - Option B (not chosen): a second container under a new save key for estates owned by other players; `"_village_land"` stays the host's.
 2. **Client requests.** Buy, sell, start project, transfer prisoners and change settings are sent to the host as messages. The host validates and applies them, then broadcasts the result.
 3. **Host-only simulation.** Daily and hourly ticks run only on the host, for every owner. Clients skip them.
 4. **Estate data for clients.** A client receives its estates (or all estates) on join and an update after each change.
-5. **Income per owner.** The income postfix pays each owner's clan, not only `Hero.MainHero.Clan`.
-6. **Single player unchanged.** Without Coop, AE behaves exactly as today: the owner is the main hero and no messages are sent.
+5. **Income per owner.** The income postfix pays each owner's current clan, not only `Hero.MainHero.Clan`.
+6. **Single player unchanged.** Without Coop, AE behaves exactly as today: every estate belongs to `"host"` (the main hero) and no messages are sent.
 
 ## Alternative: local estates per player
 
@@ -73,6 +94,11 @@ Each client keeps its own estates in a local file, outside the campaign save, an
 4. ~~Is village hearth synced?~~ **Answered 2026-12-10:** yes, from the host only. Hearth effects must run on the host.
 5. ~~Do clients see all estates or only their own?~~ **Confirmed 2026-12-10:** only their own.
 6. ~~Plot availability shared per village, first come, first served?~~ **Confirmed 2026-12-10:** yes.
+7. ~~Who owns an estate: a hero or a clan?~~ **Confirmed 2026-12-10:** a clan. **Superseded the same day:** a player ID.
+8. ~~When a player joins another clan, what happens to their clan's estates?~~ **Answered 2026-12-10:** nothing; estates belong to the player, not the clan, and income goes to their current clan.
+9. ~~When a player leaves a clan, do any estates go with them?~~ **Answered 2026-12-10:** yes, as they belong to the player.
+10. What happens to a player's estates when Coop removes the player (`PlayerDeletionHandler`, not yet checked), or when they have no clan to pay? **Proposed:** the estates stay saved and unpaid until the player returns. Returning the land to the village, as in a war seizure, is the alternative.
+11. Also write the host's estate to `"_village_land"` for a few releases? Open.
 
 ## Decision log
 
@@ -83,3 +109,9 @@ Each client keeps its own estates in a local file, outside the campaign save, an
 - **2026-12-10, confirmed:** Owner saved as per-owner records inside `VillageLand` (Option A); players see only their own estates; plots in a village are shared, first come, first served.
 - **2026-12-10, confirmed:** The Coop team (Joke/Garrett, Coop Discord) allows using their source and DLLs for compatibility patches, so CI may build against Coop's DLLs.
 - **2026-12-10, confirmed:** Until full multiplayer support, AE is host-only in Coop: it turns itself off for guests (PR #37).
+- **2026-12-10, reopened:** Option A for saving the owner. The old save layout mixes village and owner data; new saved types (`VillageEstate`, `OwnerEstate`) are proposed instead.
+- **2026-12-10, confirmed, then superseded:** Estates are owned by a clan, not a hero.
+- **2026-12-10, confirmed:** Increase Patrols is shared by the village; all other projects and estate parts belong to each owner.
+- **2026-12-10, found:** In Coop v0.1.9, player clans survive their hero's death (heir chosen from the clan), and players can join and leave each other's clans, so one clan can hold several players.
+- **2026-12-10, found:** Coop identifies players by controller ID: `"Server"` for the host, the platform user ID for a guest. It keeps the ID across heirs and clan changes, and matches returning guests by it alone. The host role can't be handed to another player.
+- **2026-12-10, confirmed:** Estates are owned by a player ID: `"host"` for the main hero (single player and Coop's `"Server"`), the Coop controller ID for a guest. Income goes to the owner's current clan. Supersedes the clan owner.
