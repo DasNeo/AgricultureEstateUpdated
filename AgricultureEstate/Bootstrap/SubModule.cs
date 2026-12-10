@@ -49,7 +49,7 @@ namespace AgricultureEstate
         protected override void OnSubModuleLoad()
         {
             base.OnSubModuleLoad();
-            harmony.PatchAll();
+            harmony.PatchAll(typeof(SubModule).Assembly);
         }
     }
 }
