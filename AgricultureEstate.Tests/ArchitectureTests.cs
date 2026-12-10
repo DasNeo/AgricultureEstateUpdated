@@ -30,6 +30,7 @@ namespace AgricultureEstate.Tests
 
         private static bool IsGameDependency(string name) =>
             name.StartsWith("TaleWorlds") || name.StartsWith("SandBox") || name.StartsWith("StoryMode") ||
-            name.StartsWith("MCM") || name.Contains("Harmony");
+            name.StartsWith("MCM") || name.Contains("Harmony") ||
+            name == "Common" || name == "GameInterface" || name.StartsWith("Coop") || name.StartsWith("protobuf") || name == "LiteNetLib";
     }
 }

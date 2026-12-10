@@ -1,4 +1,4 @@
-using AgricultureEstate.Application;
+using AgricultureEstate.Application.Multiplayer;
 using AgricultureEstate.Domain;
 using AgricultureEstate.l18n;
 using Helpers;
@@ -22,7 +22,17 @@ using TaleWorlds.ObjectSystem;
 
 namespace AgricultureEstate
 {
-    /// <summary>View model for the village "Land Management" screen (LandManagement.xml): plots, prisoners, stockpile and projects of one estate. Actions change the estate, then raise property changes for every bound value. Command and hint method names are bound by the prefab.</summary>
+    /// <summary>
+    /// View model for the village "Land Management" screen (LandManagement.xml): plots, prisoners, stockpile
+    /// and projects of the local player's estate in one village. Command and hint method names are bound
+    /// by the prefab.
+    /// </summary>
+    /// <remarks>
+    /// Every action is an <see cref="EstateRequest"/>. In single player and on the Coop host it runs at once
+    /// (<see cref="EstateActions"/>) and the screen refreshes. On a Coop guest it is sent to the host, and the
+    /// screen refreshes when the host's answer arrives (<see cref="EstateNetwork.GuestEstatesChanged"/>);
+    /// the guest's party screen and stockpile work on copies so nothing changes locally.
+    /// </remarks>
     internal class LandManagementVM : ViewModel
     {
         private int PlotBuyPrice => EstateConfiguration.PlotBuyPrice;
@@ -32,12 +42,71 @@ namespace AgricultureEstate
         private int ProjectCost => EstateConfiguration.ProjectCost;
         private string? _settlementImageID;
         private OwnerEstate _village_land;
+        private readonly Settlement? _settlement;
 
-        /// <summary>Creates the screen for one estate. Old saves are repaired when they load (<see cref="VillageEstate.RepairAfterLoad"/>).</summary>
+        /// <summary>
+        /// Creates the screen for one estate. Old saves are repaired when they load (<see cref="VillageEstate.RepairAfterLoad"/>).
+        /// On a Coop guest it asks the host for the village's current state.
+        /// </summary>
         public LandManagementVM(OwnerEstate villageLand)
         {
             this._village_land = villageLand;
+            this._settlement = villageLand.Village?.Settlement;
             this.SettlementImageID = VillageImageFor(villageLand);
+            if (CoopIntegration.IsGuest)
+            {
+                EstateNetwork.GuestEstatesChanged += OnGuestEstatesChanged;
+                Send(new EstateRequest { Kind = EstateRequestKind.Refresh });
+            }
+        }
+
+        /// <inheritdoc />
+        public override void OnFinalize()
+        {
+            base.OnFinalize();
+            EstateNetwork.GuestEstatesChanged -= OnGuestEstatesChanged;
+        }
+
+        private static bool IsGuest => CoopIntegration.IsGuest;
+
+        /// <summary>Re-reads the estate after the host's update and refreshes the screen.</summary>
+        private void OnGuestEstatesChanged()
+        {
+            Reload();
+            RefreshAll();
+        }
+
+        /// <summary>
+        /// Picks up the registered estate after an action: the first purchase in a village registers a
+        /// new estate in place of the screen's preview.
+        /// </summary>
+        private void Reload()
+        {
+            string? ownerId = AgricultureEstateBehavior.LocalOwnerId;
+            if (_settlement != null && ownerId != null)
+                _village_land = AgricultureEstateBehavior.FindOrPreviewEstate(_settlement, ownerId);
+        }
+
+        /// <summary>
+        /// Runs an action on this estate: sent to the host on a Coop guest, run at once otherwise, with a
+        /// message if it is refused.
+        /// </summary>
+        private void Send(EstateRequest request)
+        {
+            if (string.IsNullOrEmpty(request.SettlementId))
+                request.SettlementId = _settlement?.StringId ?? "";
+            if (IsGuest)
+            {
+                EstateNetwork.Request(request);
+                return;
+            }
+            string? ownerId = AgricultureEstateBehavior.LocalOwnerId;
+            if (ownerId == null)
+                return;
+            EstateActions.Outcome outcome = EstateActions.Execute(ownerId, Hero.MainHero, request);
+            EstateResultMessages.Show(outcome.Error, outcome.Result);
+            Reload();
+            RefreshAll();
         }
 
         /// <summary>Returns the village picture for an estate's culture; also used by the ledger rows.</summary>
@@ -305,13 +374,16 @@ namespace AgricultureEstate
         /// <summary>Returns whether either Shift key is held, for Shift-click shortcuts.</summary>
         private static bool IsShiftDown() => Input.IsKeyDown(InputKey.LeftShift) || Input.IsKeyDown(InputKey.RightShift);
 
-        /// <summary>Opens the party screen to move prisoners between the player's party and the estate. Shift-click instead moves as many eligible prisoners as fit straight into the estate.</summary>
+        /// <summary>
+        /// Opens the party screen to move prisoners between the player's party and the estate. Shift-click
+        /// instead moves as many eligible prisoners as fit straight into the estate. On a Coop guest the
+        /// party screen edits copies of the party's rosters and only the estate's new roster is sent.
+        /// </summary>
         public void ManageSlaves()
         {
             if (IsShiftDown())
             {
-                EstatePrisonerTransfer.MoveToEstate(_village_land, MobileParty.MainParty.PrisonRoster);
-                RefreshAll();
+                Send(new EstateRequest { Kind = EstateRequestKind.DepositPrisoners });
             }
             else
             {
@@ -319,6 +391,9 @@ namespace AgricultureEstate
                 try
                 {
                     TroopRoster dummyTroopRoster = CopyRoster(_village_land.Prisoners);
+                    // A guest's own rosters change only on the host; see ManageDone.
+                    TroopRoster rightMembers = IsGuest ? CopyRoster(PartyBase.MainParty.MemberRoster) : PartyBase.MainParty.MemberRoster;
+                    TroopRoster rightPrisoners = IsGuest ? CopyRoster(PartyBase.MainParty.PrisonRoster) : PartyBase.MainParty.PrisonRoster;
 
                     PartyScreenLogicInitializationData initializationData = new PartyScreenLogicInitializationData()
                     {
@@ -326,8 +401,8 @@ namespace AgricultureEstate
                         RightOwnerParty = PartyBase.MainParty,
                         LeftMemberRoster = TroopRoster.CreateDummyTroopRoster(),
                         LeftPrisonerRoster = dummyTroopRoster,
-                        RightMemberRoster = PartyBase.MainParty.MemberRoster,
-                        RightPrisonerRoster = PartyBase.MainParty.PrisonRoster,
+                        RightMemberRoster = rightMembers,
+                        RightPrisonerRoster = rightPrisoners,
                         LeftLeaderHero = null,
                         RightLeaderHero = PartyBase.MainParty.LeaderHero,
                         LeftPartyMembersSizeLimit = 0,
@@ -374,7 +449,7 @@ namespace AgricultureEstate
           PartyScreenLogic.PartyRosterSide side,
           PartyBase LeftOwnerParty)
         {
-            return type == PartyScreenLogic.TroopType.Prisoner && EstatePrisonerTransfer.CanWorkEstate(character);
+            return type == PartyScreenLogic.TroopType.Prisoner && EstatePrisonerTransfer.CanWorkEstate(character, Hero.MainHero);
         }
 
         /// <summary>Party screen "Done": refuses if the estate would hold more prisoners than its plots allow, otherwise keeps the new estate roster.</summary>
@@ -396,6 +471,19 @@ namespace AgricultureEstate
                     new KeyValuePair<string, string?>("SLAVE_CAPACITY", (_village_land.OwnedPlots * 10).ToString())).ToString()));
                 return false;
             }
+            if (IsGuest)
+            {
+                // The host moves the difference between the estate and the guest's party.
+                Send(new EstateRequest
+                {
+                    Kind = EstateRequestKind.SetPrisoners,
+                    Prisoners = leftPrisonRoster.GetTroopRoster()
+                        .Where(element => element.Character != null && element.Number > 0)
+                        .Select(element => new RosterEntry(element.Character.StringId, element.Number, element.WoundedNumber))
+                        .ToList()
+                });
+                return true;
+            }
             // Copy: the party screen owns leftPrisonRoster and may keep using it after closing.
             this._village_land.Prisoners = CopyRoster(leftPrisonRoster);
             AgricultureEstateBehavior.Register(_village_land);
@@ -412,21 +500,15 @@ namespace AgricultureEstate
             return copy;
         }
 
-        /// <summary>Opens the stockpile as a stash. Shift-click instead moves all stockpiled goods into the player's inventory.</summary>
+        /// <summary>
+        /// Opens the stockpile as a stash. Shift-click instead moves all stockpiled goods into the player's
+        /// inventory. A Coop guest has no stash (it would change only the guest's copy): any click withdraws all.
+        /// </summary>
         public void ManageStockpile()
         {
-            if (IsShiftDown())
+            if (IsShiftDown() || IsGuest)
             {
-                foreach (ItemRosterElement itemRosterElement in this._village_land.Stockpile)
-                {
-                    ItemRoster itemRoster = MobileParty.MainParty.ItemRoster;
-                    EquipmentElement equipmentElement = itemRosterElement.EquipmentElement;
-                    ItemObject itemObject = equipmentElement.Item;
-                    int amount = itemRosterElement.Amount;
-                    itemRoster.AddToCounts(itemObject, amount);
-                }
-                this._village_land.Stockpile = new ItemRoster();
-                RefreshAll();
+                Send(new EstateRequest { Kind = EstateRequestKind.WithdrawStockpile });
             }
             else
             {
@@ -435,54 +517,21 @@ namespace AgricultureEstate
         }
 
         /// <summary>Buys one developed plot.</summary>
-        public void ExecuteBuyPlot() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).BuyPlot(false));
+        public void ExecuteBuyPlot() => Send(new EstateRequest { Kind = EstateRequestKind.BuyPlot });
         /// <summary>Sells one developed plot.</summary>
-        public void ExecuteSellPlot() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).SellPlot(false));
+        public void ExecuteSellPlot() => Send(new EstateRequest { Kind = EstateRequestKind.SellPlot });
         /// <summary>Buys one undeveloped plot.</summary>
-        public void ExecuteBuyUndevelopedPlot() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).BuyPlot(true));
+        public void ExecuteBuyUndevelopedPlot() => Send(new EstateRequest { Kind = EstateRequestKind.BuyPlot, Undeveloped = true });
         /// <summary>Sells one undeveloped plot.</summary>
-        public void ExecuteSellUndevelopedPlot() => ExecuteCommand(EstateComposition.CreateManagement(_village_land).SellPlot(true));
+        public void ExecuteSellUndevelopedPlot() => Send(new EstateRequest { Kind = EstateRequestKind.SellPlot, Undeveloped = true });
 
-        /// <summary>Shows the message for a refused command, or rebuilds the screen after a successful one.</summary>
-        private void ExecuteCommand(EstateCommandResult result)
-        {
-            string? message = result switch
-            {
-                EstateCommandResult.NotEnoughGold => "{=agricultureestate_not_enough_gold}Not enough gold",
-                EstateCommandResult.PrisonerCapacityExceeded => "{=agricultureestate_slave_capacity_exceed_when_land_sold}Selling land will cause slaves to exceed capacity. Remove slaves before selling",
-                EstateCommandResult.LandReservedForClearance => "{=agricultureestate_tried_selling_clearing_land}All owned land is being cleared.\nCancel land clearance project before selling",
-                EstateCommandResult.NotEnoughUndevelopedPlots => "{=agricultureestate_not_enough_undev_plots}Not enough owned undeveloped plots",
-                EstateCommandResult.MaximumPatrolLevel => "{=agricultureestate_max_patrol_upgrade}Can only be upgraded a max of 8 times",
-                EstateCommandResult.QueueFull => "{=agricultureestate_project_queue_limit}Project queue limit {QUEUE_LIMIT}\nIncrease steward skill to increase project queue limit",
-                EstateCommandResult.NoAvailablePlots => "{=agricultureestate_no_available_plots}There are no plots left to buy in this village",
-                EstateCommandResult.NoOwnedPlots => "{=agricultureestate_no_owned_plots}You do not own any plots of this kind to sell",
-                EstateCommandResult.InvalidProject => "{=agricultureestate_invalid_project}Unknown project",
-                _ => null
-            };
-            if (message != null)
-            {
-                InformationManager.DisplayMessage(new InformationMessage(new TextObject(message)
-                    .SetTextVariable("QUEUE_LIMIT", EstateManagement.QueueLimit(Hero.MainHero.GetSkillValue(DefaultSkills.Steward))).ToString()));
-            }
-            if (result == EstateCommandResult.Success)
-            {
-                AgricultureEstateBehavior.Register(_village_land);
-                RefreshAll();
-            }
-        }
         /// <summary>Toggles selling to market for this estate; Shift-click sets every estate to the new value.</summary>
-        public void ExecuteToggleSellToMarket()
+        public void ExecuteToggleSellToMarket() => Send(new EstateRequest
         {
-            if (IsShiftDown())
-            {
-                foreach (OwnerEstate land in AgricultureEstateBehavior.OwnedBy(AgricultureEstateBehavior.LocalOwnerId))
-                    land.SellToMarket = !SellToMarket;
-            }
-            else
-                SellToMarket = !SellToMarket;
-            AgricultureEstateBehavior.Register(_village_land);
-            RefreshAll();
-        }
+            Kind = EstateRequestKind.SetSellToMarket,
+            Value = !SellToMarket,
+            AllEstates = IsShiftDown()
+        });
 
         /// <summary>Starts or queues a Land Clearance project.</summary>
         public void ExecuteStartLandClearance() => StartProject(EstateProjects.LandClearance);
@@ -491,41 +540,19 @@ namespace AgricultureEstate
         /// <summary>Starts or queues an Expand Storehouse project.</summary>
         public void ExecuteStartExpandStorehouse() => StartProject(EstateProjects.ExpandStorehouse);
 
-        /// <summary>Starts or queues a project using the player's Steward skill and Contractors perk.</summary>
-        private void StartProject(string project) => ExecuteCommand(
-            EstateComposition.CreateManagement(_village_land).StartProject(project,
-                Hero.MainHero.GetSkillValue(DefaultSkills.Steward),
-                Hero.MainHero.GetPerkValue(DefaultPerks.Steward.Contractors)));
+        /// <summary>Starts or queues a project using the owner's Steward skill and Contractors perk.</summary>
+        private void StartProject(string project) => Send(new EstateRequest { Kind = EstateRequestKind.StartProject, Project = project });
 
         /// <summary>Cancels the running project without a refund.</summary>
-        public void ExecuteCancelProject()
+        public void ExecuteCancelProject() => Send(new EstateRequest { Kind = EstateRequestKind.CancelProject });
+
+        /// <summary>Toggles automatic prisoner buying for this estate; Shift-click sets every estate to the new value.</summary>
+        public void ExecuteToggleBuySlaves() => Send(new EstateRequest
         {
-            EstateComposition.CreateManagement(_village_land).CancelProject();
-            ExecuteCommand(EstateCommandResult.Success);
-        }
-        /// <summary>Toggles automatic prisoner buying for this estate; Shift-click sets every estate.</summary>
-        public void ExecuteToggleBuySlaves()
-        {
-            if (this.BuySlaves)
-            {
-                if (IsShiftDown())
-                {
-                    foreach (OwnerEstate land in AgricultureEstateBehavior.OwnedBy(AgricultureEstateBehavior.LocalOwnerId))
-                        land.BuySlaves = false;
-                }
-                else
-                    this.BuySlaves = false;
-            }
-            else if (IsShiftDown())
-            {
-                foreach (OwnerEstate land in AgricultureEstateBehavior.OwnedBy(AgricultureEstateBehavior.LocalOwnerId))
-                    land.BuySlaves = true;
-            }
-            else
-                this.BuySlaves = true;
-            AgricultureEstateBehavior.Register(_village_land);
-            RefreshAll();
-        }
+            Kind = EstateRequestKind.SetBuySlaves,
+            Value = !BuySlaves,
+            AllEstates = IsShiftDown()
+        });
 
         /// <summary>Opens the estate ledger listing all estates.</summary>
         public void ExecuteOpenLedger()
@@ -565,7 +592,7 @@ namespace AgricultureEstate
 
         /// <summary>Tooltip: which prisoners can work, capacity, and the Shift-click deposit.</summary>
         public void ExecuteBeginSlavesHint() => MBInformationManager.ShowHint(new TextObject(
-            EstatePrisonerTransfer.AllowsNonBandits()
+            EstatePrisonerTransfer.AllowsNonBandits(Hero.MainHero)
                 ? "{=agricultureestate_hint_all_prisoners_as_slaves}All non-hero prisoners can be used as labor.\nCapacity for slaves determined by number of owned plots\nShift click to quick deposit"
                 : "{=agricultureestate_hint_prisoner_as_slaves}Bandits prisoners can be used as labor.\nCapacity for slaves determined by number of owned plots\nShift click to quick deposit").ToString());
 
@@ -582,7 +609,7 @@ namespace AgricultureEstate
                 if (EstateOutput.IsProducing(_village_land))
                 {
                     int prisoners = _village_land.Prisoners.TotalManCount;
-                    float multiplier = EstateOutput.CalculateMultiplier(_village_land.Village);
+                    float multiplier = EstateOutput.CalculateMultiplier(_village_land.Village, Hero.MainHero);
                     foreach ((ItemObject, float) production in _village_land.Village.VillageType.Productions)
                     {
                         if (production.Item2 <= 0f)
@@ -659,7 +686,7 @@ namespace AgricultureEstate
 
         /// <summary>Tooltip: automatic prisoner buying and its Shift-click.</summary>
         public void ExecuteBeginBuySlavesHint() => MBInformationManager.ShowHint(new TextObject(
-            EstatePrisonerTransfer.AllowsNonBandits()
+            EstatePrisonerTransfer.AllowsNonBandits(Hero.MainHero)
                 ? "{=agricultureestate_hint_auto_buy_all_prisoners}Automatically buy non-hero prisoners from any party that visits this village\nClick to turn {STATUS}"
                 : "{=agricultureestate_hint_auto_buy_prisoners}Automatically buy bandits prisoners from any party that visits this village\nClick to turn {STATUS}")
           .SetTextVariable("STATUS", (this.BuySlaves ? new TextObject("{=agricultureestate_off}Off").ToString() : new TextObject("{=agricultureestate_on}On").ToString())).ToString()

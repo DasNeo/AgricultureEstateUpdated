@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
 
@@ -17,13 +18,34 @@ namespace HarmonyLib
 }
 namespace AgricultureEstate
 {
+    // Every owner's estate per village, in the order added.
+    internal sealed class EstateTable : List<KeyValuePair<Settlement, OwnerEstate>>
+    {
+        public void Add(Settlement settlement, OwnerEstate land) => Add(new KeyValuePair<Settlement, OwnerEstate>(settlement, land));
+    }
     internal static class AgricultureEstateBehavior
     {
-        public static readonly Dictionary<Settlement, OwnerEstate> Estates = new Dictionary<Settlement, OwnerEstate>();
-        public static string LocalOwnerId => "host";
-        public static bool TryGetEstate(Settlement settlement, string ownerId, out OwnerEstate land) =>
-            Estates.TryGetValue(settlement, out land!) && land.OwnerId == ownerId;
+        public static readonly EstateTable Estates = new EstateTable();
+        public static IReadOnlyList<OwnerEstate> EstatesIn(Settlement settlement) =>
+            Estates.Where(pair => pair.Key == settlement).Select(pair => pair.Value).ToList();
     }
+    // Owner IDs other than "host" map to the heroes registered here, like Coop guests.
+    internal static class EstatePlayers
+    {
+        public static readonly Dictionary<string, Hero> Guests = new Dictionary<string, Hero>();
+        public static Hero? HeroOf(string ownerId) =>
+            ownerId == "host" ? Hero.MainHero : Guests.TryGetValue(ownerId, out Hero hero) ? hero : null;
+        public static Clan? ClanOf(string ownerId) => HeroOf(ownerId)?.Clan;
+        public static bool IsPlayerHero(Hero? hero) => hero != null && (hero == Hero.MainHero || Guests.ContainsValue(hero));
+        public static bool IsPlayerParty(MobileParty? party) => party != null && party == MobileParty.MainParty;
+    }
+    internal static class EstateNotices
+    {
+        public static readonly List<(string OwnerId, string Template)> Shown = new List<(string, string)>();
+        public static void Show(string ownerId, string template, params KeyValuePair<string, string?>[] variables) =>
+            Shown.Add((ownerId, template));
+    }
+    internal static class CoopIntegration { public static bool IsGuest; }
     internal sealed class OwnerEstate
     {
         public string OwnerId = "host";

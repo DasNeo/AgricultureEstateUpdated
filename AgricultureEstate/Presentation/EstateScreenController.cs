@@ -29,15 +29,21 @@ namespace AgricultureEstate
         /// <summary>The open ledger's view model, or null while the ledger is closed.</summary>
         public static EstateListVM? estateListVM => _ledger?.ViewModel as EstateListVM;
 
-        /// <summary>Opens Land Management for an estate, or for the current village's estate when none is given. Does nothing if it is already open.</summary>
+        /// <summary>
+        /// Opens Land Management for an estate, or for the current village's estate when none is given. Does
+        /// nothing if it is already open, or for a Coop guest without a player ID.
+        /// </summary>
         public static void CreateVMLayer(OwnerEstate? village = null)
         {
-            if (_landManagement != null)
+            string? ownerId = AgricultureEstateBehavior.LocalOwnerId;
+            if (_landManagement != null || ownerId == null)
                 return;
             try
             {
-                village ??= AgricultureEstateBehavior.FindOrPreviewEstate(Settlement.CurrentSettlement, AgricultureEstateBehavior.LocalOwnerId);
-                village.Shared.ApplyPlotAvailabilitySettings();
+                village ??= AgricultureEstateBehavior.FindOrPreviewEstate(Settlement.CurrentSettlement, ownerId);
+                // A guest's plots for sale come from the host, whose settings count.
+                if (!CoopIntegration.IsGuest)
+                    village.Shared.ApplyPlotAvailabilitySettings();
                 _landManagement = Open("LandManagement", new LandManagementVM(village), 1000);
             }
             catch (Exception ex)
@@ -53,11 +59,16 @@ namespace AgricultureEstate
             _landManagement = null;
         }
 
-        /// <summary>Opens the estate ledger. Does nothing if it is already open.</summary>
+        /// <summary>
+        /// Opens the estate ledger. Does nothing if it is already open. A Coop guest also asks the host for
+        /// its current estates, which show the next time the ledger opens.
+        /// </summary>
         public static void CreateVMLayer2()
         {
             if (_ledger != null)
                 return;
+            if (CoopIntegration.IsGuest)
+                EstateNetwork.Request(new AgricultureEstate.Application.Multiplayer.EstateRequest { Kind = AgricultureEstate.Application.Multiplayer.EstateRequestKind.Refresh });
             try
             {
                 _ledger = Open("EstateList", new EstateListVM(), 1200);

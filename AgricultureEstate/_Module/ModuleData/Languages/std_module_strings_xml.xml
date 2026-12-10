@@ -43,6 +43,11 @@
     <string id="agricultureestate_no_available_plots" text="There are no plots left to buy in this village" />
     <string id="agricultureestate_no_owned_plots" text="You do not own any plots of this kind to sell" />
     <string id="agricultureestate_invalid_project" text="Unknown project" />
+    <string id="agricultureestate_coop_unavailable" text="Estates for Coop guests need the AgricultureEstate Coop adapter, which could not be loaded. See the game log." />
+    <string id="agricultureestate_coop_no_player_id" text="Coop has no player ID for you, so the host can't keep estates for you." />
+    <string id="agricultureestate_coop_unknown_player" text="The host doesn't know your character yet. Try again in a moment" />
+    <string id="agricultureestate_coop_unknown_village" text="The host doesn't know this village" />
+    <string id="agricultureestate_coop_invalid_request" text="The host refused this estate change" />
     <string id="agricultureestate_max_patrol_upgrade" text="Can only be upgraded a max of 8 times" />
     <string id="agricultureestate_build_queue_empty" text="Build Queue Empty" />
 

@@ -21,7 +21,8 @@ namespace AgricultureEstate
 {
     /// <summary>
     /// Runs the estates over campaign time: hourly production and project progress; daily
-    /// prisoner escapes, income collection, slave revolts and war seizure.
+    /// prisoner escapes, income collection, slave revolts and war seizure. Runs on the host only, for
+    /// every owner, with each owner's hero for perks, gold and war (<see cref="EstatePlayers"/>).
     /// </summary>
     internal sealed class EstateSimulation
     {
@@ -61,7 +62,9 @@ namespace AgricultureEstate
 
         /// <summary>
         /// If "destroy plots on war" is on, seizes all land in villages whose owner is at war with the
-        /// player, refunds it with Insurance Plans / Rapid Development, and frees the estate's prisoners.
+        /// estate owner's faction (that of their current clan), refunds it with the owner's Insurance Plans
+        /// / Rapid Development, and frees the estate's prisoners. Estates of owners whose hero is unknown
+        /// are left alone.
         /// </summary>
         private void RemoveInHostileTick()
         {
@@ -71,24 +74,24 @@ namespace AgricultureEstate
             foreach (OwnerEstate land in Estates)
             {
                 Village? village = land.Village;
-                IFaction? ownerFaction = village?.Owner?.MapFaction;
-                if (village == null || ownerFaction == null || Hero.MainHero.MapFaction == null)
+                IFaction? villageFaction = village?.Owner?.MapFaction;
+                Hero? owner = EstatePlayers.HeroOf(land.OwnerId);
+                if (village == null || villageFaction == null || owner?.MapFaction == null)
                     continue;
-                if (!ownerFaction.IsAtWarWith(Hero.MainHero.MapFaction) || (land.OwnedPlots <= 0 && land.OwnedUndevelopedPlots <= 0))
+                if (!villageFaction.IsAtWarWith(owner.MapFaction) || (land.OwnedPlots <= 0 && land.OwnedUndevelopedPlots <= 0))
                     continue;
 
-                InformationManager.DisplayMessage(new InformationMessage(
-                    Localization.SetTextVariables("{=agricultureestate_land_lost_due_to_war}Your lands in the village of {SETTLEMENT_NAME} have been seized due to war with {WAR_TARGET}",
+                EstateNotices.Show(land.OwnerId, "{=agricultureestate_land_lost_due_to_war}Your lands in the village of {SETTLEMENT_NAME} have been seized due to war with {WAR_TARGET}",
                     new KeyValuePair<string, string?>("SETTLEMENT_NAME", village.Name.ToString()),
-                    new KeyValuePair<string, string?>("WAR_TARGET", ownerFaction.Name.ToString())).ToString()));
+                    new KeyValuePair<string, string?>("WAR_TARGET", villageFaction.Name.ToString()));
 
                 SeizedLand seized = EstateComposition.CreateManagement(land).SeizeLand();
-                if (Hero.MainHero.GetPerkValue(DefaultPerks.Trade.RapidDevelopment) || Hero.MainHero.GetPerkValue(DefaultPerks.Trade.InsurancePlans))
+                if (owner.GetPerkValue(DefaultPerks.Trade.RapidDevelopment) || owner.GetPerkValue(DefaultPerks.Trade.InsurancePlans))
                 {
                     int refund = EstateEconomy.CalculateWarRefund(seized.Plots, EstateConfiguration.PlotSellPrice)
                         + EstateEconomy.CalculateWarRefund(seized.UndevelopedPlots, EstateConfiguration.UndevelopedPlotSellPrice);
                     if (refund > 0)
-                        GiveGoldAction.ApplyBetweenCharacters(null, Hero.MainHero, refund, false);
+                        GiveGoldAction.ApplyBetweenCharacters(null, owner, refund, false);
                 }
                 land.Prisoners = TroopRoster.CreateDummyTroopRoster();
             }
@@ -131,10 +134,15 @@ namespace AgricultureEstate
                         land.Prisoners.AddToCounts(character, -1, false, 0, 0, true, -1);
                         banditParty.MemberRoster.AddToCounts(character, 1, false, 0, 0, true, -1);
                     }
-                    InformationManager.ShowInquiry(new InquiryData(new TextObject("{=agricultureestate_slave_revolt_title}Slave Revolt").ToString(),
-                        Localization.SetTextVariables("{=agricultureestate_slave_revolt_description}The slaves at your estate in the village of {SETTLEMENT_NAME} have revolted.",
-                        new KeyValuePair<string, string?>("SETTLEMENT_NAME", village.Name.ToString())).ToString(),
-                        true, false, new TextObject("{=agricultureestate_slave_revolt_button_text}Not Good").ToString(), "", null, null), false);
+                    // The local player gets a pop-up; a Coop guest owner gets a message from the host.
+                    if (EstatePlayers.IsLocal(land.OwnerId))
+                        InformationManager.ShowInquiry(new InquiryData(new TextObject("{=agricultureestate_slave_revolt_title}Slave Revolt").ToString(),
+                            Localization.SetTextVariables("{=agricultureestate_slave_revolt_description}The slaves at your estate in the village of {SETTLEMENT_NAME} have revolted.",
+                            new KeyValuePair<string, string?>("SETTLEMENT_NAME", village.Name.ToString())).ToString(),
+                            true, false, new TextObject("{=agricultureestate_slave_revolt_button_text}Not Good").ToString(), "", null, null), false);
+                    else
+                        EstateNotices.Show(land.OwnerId, "{=agricultureestate_slave_revolt_description}The slaves at your estate in the village of {SETTLEMENT_NAME} have revolted.",
+                            new KeyValuePair<string, string?>("SETTLEMENT_NAME", village.Name.ToString()));
                     
                     banditParty.SetMoveRaidSettlement(village.Settlement, MobileParty.NavigationType.Default, false);
                 }
@@ -143,14 +151,14 @@ namespace AgricultureEstate
 
         /// <summary>
         /// Advances every estate's project by one hour; a finished Land Clearance adds 30 hearths
-        /// with the Foreman perk.
+        /// with the owner's Foreman perk.
         /// </summary>
         private void ProjectProgressTick()
         {
             foreach (OwnerEstate land in Estates)
             {
                 if (EstateComposition.CreateManagement(land).AdvanceProject(EstateConfiguration.ProjectDurationHours)
-                    && Hero.MainHero.GetPerkValue(DefaultPerks.Engineering.Foreman))
+                    && (EstatePlayers.HeroOf(land.OwnerId)?.GetPerkValue(DefaultPerks.Engineering.Foreman) ?? false))
                     land.Village!.Hearth += 30f;
             }
         }
@@ -215,11 +223,12 @@ namespace AgricultureEstate
                     bool raidedOrLooted = village.VillageState == Village.VillageStates.BeingRaided || village.VillageState == Village.VillageStates.Looted;
                     if (EstateProduction.IsProducing(land.Prisoners.TotalManCount, raidedOrLooted, EstateOutput.CountStored(land), land.StorageCapacity, land.SellToMarket))
                     {
-                        float multiplier = EstateOutput.CalculateMultiplier(village);
+                        float multiplier = EstateOutput.CalculateMultiplier(village, EstatePlayers.HeroOf(land.OwnerId));
+                        MobileParty? ownerParty = EstatePlayers.PartyOf(land.OwnerId);
                         foreach ((ItemObject, float) production in village.VillageType.Productions)
                         {
                             productionItem = production.Item1;
-                            Produce(land.Prisoners.TotalManCount, production.Item1, EstateProduction.CalculateHourlyChance(production.Item2, multiplier), land);
+                            Produce(land.Prisoners.TotalManCount, production.Item1, EstateProduction.CalculateHourlyChance(production.Item2, multiplier), land, ownerParty);
                         }
                     }
                 }
@@ -237,13 +246,14 @@ namespace AgricultureEstate
         /// <summary>
         /// Rolls one unit of <paramref name="item"/> per prisoner. Produced goods go to the village
         /// market (adding their price to the estate's sales) or to the stockpile until it is full.
-        /// Each unit gives the player Trade experience.
+        /// Each unit gives the owner's party Trade experience and is priced as if that party sold it.
         /// </summary>
         /// <param name="slaves">Prisoners working the estate.</param>
         /// <param name="item">The good to produce.</param>
         /// <param name="productionChance">Chance per prisoner, out of 10000 divided by the production scale setting.</param>
         /// <param name="land">The estate producing.</param>
-        private void Produce(int slaves, ItemObject item, float productionChance, OwnerEstate land)
+        /// <param name="ownerParty">The owner's party; null if unknown, which falls back to the main party's prices and gives no experience.</param>
+        private void Produce(int slaves, ItemObject item, float productionChance, OwnerEstate land, MobileParty? ownerParty)
         {
             int stored = EstateOutput.CountStored(land);
             if (stored >= land.StorageCapacity && !land.SellToMarket)
@@ -252,7 +262,8 @@ namespace AgricultureEstate
             {
                 if (productionChance > rng.Next((int)(10000.0 / EstateConfiguration.SlaveProductionScale)))
                 {
-                    int price = land.Village?.MarketData.GetPrice(item, MobileParty.MainParty, true, PartyBase.MainParty) ?? 0;
+                    MobileParty priceParty = ownerParty ?? MobileParty.MainParty;
+                    int price = land.Village?.MarketData.GetPrice(item, priceParty, true, priceParty.Party) ?? 0;
                     if (land.SellToMarket)
                     {
                         land.Village?.Settlement.ItemRoster.AddToCounts(item, 1);
@@ -266,8 +277,8 @@ namespace AgricultureEstate
                         land.Stockpile.AddToCounts(item, 1);
                         ++stored;
                     }
-                    if (MobileParty.MainParty != null)
-                        SkillLevelingManager.OnTradeProfitMade(MobileParty.MainParty.Party, Math.Max(1, price / 10));
+                    if (ownerParty != null)
+                        SkillLevelingManager.OnTradeProfitMade(ownerParty.Party, Math.Max(1, price / 10));
                 }
             }
         }

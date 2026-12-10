@@ -32,6 +32,11 @@ namespace AgricultureEstate
         [SaveableField(7)]
         private Dictionary<string, OwnerEstate> _owners;
 
+        // Not saved. Only a Coop guest's copy sets them: it holds the guest's own part of the village
+        // only, so the host sends what the other owners hold (see ApplySnapshot).
+        private int _other_owners_plots;
+        private int _other_owners_patrol_projects;
+
         /// <summary>
         /// Creates the estate of a village nobody owns land in yet, with plots for sale from the current
         /// settings. Not called when a save is loaded.
@@ -93,7 +98,7 @@ namespace AgricultureEstate
         public IEnumerable<OwnerEstate> Owners => _owners.Values;
 
         /// <summary>Developed plots for sale plus those every owner holds.</summary>
-        public int TotalDevelopedPlots => _available_plots + _owners.Values.Sum(owner => owner.OwnedPlots);
+        public int TotalDevelopedPlots => _available_plots + _other_owners_plots + _owners.Values.Sum(owner => owner.OwnedPlots);
 
         /// <summary>Returns the owner's part of the estate, or null if they hold none here.</summary>
         public OwnerEstate? Find(string ownerId) => _owners.TryGetValue(ownerId, out OwnerEstate owner) ? owner : null;
@@ -109,9 +114,37 @@ namespace AgricultureEstate
         /// Counts the Increase Patrols projects running or queued by every owner except
         /// <paramref name="ownerId"/>; they all count toward the village's patrol limit.
         /// </summary>
-        internal int CountPatrolProjectsExcept(string ownerId) => _owners.Values
+        internal int CountPatrolProjectsExcept(string ownerId) => _other_owners_patrol_projects + _owners.Values
             .Where(owner => owner.OwnerId != ownerId)
             .Sum(owner => owner.CountProjects(AgricultureEstate.Domain.EstateProjects.IncreasePatrols));
+
+        /// <summary>Removes an owner's part; used by a Coop guest when the host no longer lists it.</summary>
+        internal void Remove(string ownerId) => _owners.Remove(ownerId);
+
+        /// <summary>
+        /// The host's view of this village for a Coop guest that holds only its own part here.
+        /// </summary>
+        internal AgricultureEstate.Application.Multiplayer.VillageEstateSnapshot ToSnapshot(string settlementId, string forOwnerId) => new AgricultureEstate.Application.Multiplayer.VillageEstateSnapshot
+        {
+            SettlementId = settlementId,
+            AvailablePlots = _available_plots,
+            AvailableUndevelopedPlots = _available_undeveloped_plots,
+            PatrolLevel = _patrol_level,
+            StartingDevelopedPlots = _applied_plot_setting,
+            OtherOwnersPlots = _owners.Values.Where(owner => owner.OwnerId != forOwnerId).Sum(owner => owner.OwnedPlots),
+            OtherOwnersPatrolProjects = CountPatrolProjectsExcept(forOwnerId)
+        };
+
+        /// <summary>Copies the host's view of this village into a Coop guest's copy.</summary>
+        internal void ApplySnapshot(AgricultureEstate.Application.Multiplayer.VillageEstateSnapshot snapshot)
+        {
+            _available_plots = snapshot.AvailablePlots;
+            _available_undeveloped_plots = snapshot.AvailableUndevelopedPlots;
+            _patrol_level = snapshot.PatrolLevel;
+            _applied_plot_setting = snapshot.StartingDevelopedPlots;
+            _other_owners_plots = snapshot.OtherOwnersPlots;
+            _other_owners_patrol_projects = snapshot.OtherOwnersPatrolProjects;
+        }
 
         /// <summary>
         /// Fixes state an old or damaged save can load with and links each owner back to this estate.

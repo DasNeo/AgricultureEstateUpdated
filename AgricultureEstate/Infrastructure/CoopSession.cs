@@ -8,13 +8,16 @@ namespace AgricultureEstate
     /// </summary>
     /// <remarks>
     /// Coop only applies gold, prisoner, roster and hearth changes made on the host; a guest's changes
-    /// are skipped or stay on the guest's machine. Estates therefore work for the host only, and AE
-    /// stays off for guests. Coop sets <c>GameInterface.ContainerProvider</c>'s container when a
-    /// session starts and clears it when the session ends; <c>Common.ModInformation.IsServer</c> is
-    /// true only on the host.
+    /// are skipped or stay on the guest's machine. Every estate change therefore runs on the host, and
+    /// a guest asks the host for it (<see cref="EstateNetwork"/>). Coop sets
+    /// <c>GameInterface.ContainerProvider</c>'s container when a session starts and clears it when the
+    /// session ends; <c>Common.ModInformation.IsServer</c> is true only on the host.
     /// </remarks>
     internal static class CoopSession
     {
+        /// <summary>True when the Bannerlord Coop mod is loaded, whether or not a session is running.</summary>
+        public static bool IsCoopLoaded => FindType("GameInterface", "GameInterface.ContainerProvider") != null;
+
         /// <summary>True when this game joined someone else's Coop session.</summary>
         public static bool IsGuest => IsSessionActive() && !IsHost();
 

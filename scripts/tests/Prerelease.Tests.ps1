@@ -67,7 +67,7 @@ function Assert-Rejected([string]$Message) {
 try {
     $bin = Join-Path $fixture 'package/Modules/AgricultureEstate/bin/Win64_Shipping_Client'
     New-Item -ItemType Directory -Force $bin | Out-Null
-    foreach ($name in 'AgricultureEstate', 'AgricultureEstate.Application', 'AgricultureEstate.Domain') {
+    foreach ($name in 'AgricultureEstate', 'AgricultureEstate.Application', 'AgricultureEstate.Domain', 'AgricultureEstate.Coop') {
         Set-Content (Join-Path $bin "$name.dll") 'test fixture'
     }
     $zip = Join-Path $fixture 'AgricultureEstate-pr-18-preview.zip'

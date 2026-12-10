@@ -10,17 +10,19 @@ namespace AgricultureEstate
     /// <summary>Reads an estate's game state into the Domain production rules.</summary>
     internal static class EstateOutput
     {
-        /// <summary>Returns the player's perk multiplier for prisoner labor in <paramref name="village"/>.</summary>
-        public static float CalculateMultiplier(Village village)
+        /// <summary>
+        /// Returns the estate owner's perk multiplier for prisoner labor in <paramref name="village"/>;
+        /// no perks count if the owner's hero is unknown.
+        /// </summary>
+        public static float CalculateMultiplier(Village village, Hero? owner)
         {
             ItemObject? primary = village.VillageType.PrimaryProduction;
-            Hero hero = Hero.MainHero;
             return EstateProduction.CalculateMultiplier(
                 primary?.StringId,
                 primary?.Type == ItemObject.ItemTypeEnum.Horse,
-                hero.GetPerkValue(DefaultPerks.Trade.GranaryAccountant),
-                hero.GetPerkValue(DefaultPerks.Trade.TradeyardForeman),
-                hero.GetPerkValue(DefaultPerks.Riding.Breeder));
+                owner?.GetPerkValue(DefaultPerks.Trade.GranaryAccountant) ?? false,
+                owner?.GetPerkValue(DefaultPerks.Trade.TradeyardForeman) ?? false,
+                owner?.GetPerkValue(DefaultPerks.Riding.Breeder) ?? false);
         }
 
         /// <summary>Returns the number of goods in the estate's stockpile.</summary>

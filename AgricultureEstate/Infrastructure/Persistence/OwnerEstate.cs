@@ -1,11 +1,14 @@
 using System.Collections.Generic;
 using System.Linq;
+using AgricultureEstate.Application.Multiplayer;
 using AgricultureEstate.Domain;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CharacterDevelopment;
 using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.CampaignSystem.Settlements;
+using TaleWorlds.Core;
 using TaleWorlds.Localization;
+using TaleWorlds.ObjectSystem;
 using TaleWorlds.SaveSystem;
 
 namespace AgricultureEstate
@@ -220,9 +223,69 @@ namespace AgricultureEstate
             && (_project_queue == null || _project_queue.Count == 0)
             && _storage_capacity <= 500 && _gold == 0;
 
-        /// <summary>Returns each prisoner's daily escape chance, in percent.</summary>
+        /// <summary>Returns each prisoner's daily escape chance, in percent, with the owner's Mounted Patrols perk.</summary>
         public float SlaveDeclineRate() => EstateEconomy.CalculateDecline(
-            PatrolLevel, Hero.MainHero.GetPerkValue(DefaultPerks.Riding.MountedPatrols), Settings.Instance?.SlaveDeclineModifier ?? 1f);
+            PatrolLevel, EstatePlayers.HeroOf(OwnerId)?.GetPerkValue(DefaultPerks.Riding.MountedPatrols) ?? false,
+            Settings.Instance?.SlaveDeclineModifier ?? 1f);
+
+        /// <summary>This estate as the host sends it to its Coop guest owner.</summary>
+        internal OwnerEstateSnapshot ToSnapshot(string settlementId) => new OwnerEstateSnapshot
+        {
+            SettlementId = settlementId,
+            OwnedPlots = _owned_plots,
+            OwnedUndevelopedPlots = _owned_undeveloped_plots,
+            Prisoners = _prisoners.GetTroopRoster()
+                .Where(element => element.Character != null && element.Number > 0)
+                .Select(element => new RosterEntry(element.Character.StringId, element.Number, element.WoundedNumber))
+                .ToList(),
+            Stockpile = _stockpile
+                .Where(element => element.EquipmentElement.Item != null && element.Amount > 0)
+                .GroupBy(element => element.EquipmentElement.Item.StringId)
+                .Select(group => new RosterEntry(group.Key, group.Sum(element => element.Amount)))
+                .ToList(),
+            StorageCapacity = _storage_capacity,
+            SellToMarket = _sell_to_market,
+            BuySlaves = _buy_slaves,
+            Gold = _gold,
+            CurrentProject = _current_project,
+            ProjectQueue = _project_queue.ToList(),
+            ProjectProgress = _project_progress,
+            LastDayIncome = _last_day_income,
+            LastDaySales = LastDaySales
+        };
+
+        /// <summary>
+        /// Overwrites a Coop guest's copy of this estate with what the host sent. Troops and items this
+        /// game doesn't know are left out.
+        /// </summary>
+        internal void ApplySnapshot(OwnerEstateSnapshot snapshot)
+        {
+            _owned_plots = snapshot.OwnedPlots;
+            _owned_undeveloped_plots = snapshot.OwnedUndevelopedPlots;
+            _prisoners = TroopRoster.CreateDummyTroopRoster();
+            foreach (RosterEntry entry in snapshot.Prisoners)
+            {
+                CharacterObject? character = MBObjectManager.Instance.GetObject<CharacterObject>(entry.Id);
+                if (character != null)
+                    _prisoners.AddToCounts(character, entry.Count, false, entry.Wounded, 0, true, -1);
+            }
+            _stockpile = new ItemRoster();
+            foreach (RosterEntry entry in snapshot.Stockpile)
+            {
+                ItemObject? item = MBObjectManager.Instance.GetObject<ItemObject>(entry.Id);
+                if (item != null)
+                    _stockpile.AddToCounts(item, entry.Count);
+            }
+            _storage_capacity = snapshot.StorageCapacity;
+            _sell_to_market = snapshot.SellToMarket;
+            _buy_slaves = snapshot.BuySlaves;
+            _gold = snapshot.Gold;
+            _current_project = string.IsNullOrEmpty(snapshot.CurrentProject) ? EstateProjects.None : snapshot.CurrentProject;
+            _project_queue = new Queue<string>(snapshot.ProjectQueue);
+            _project_progress = snapshot.ProjectProgress;
+            _last_day_income = snapshot.LastDayIncome;
+            LastDaySales = snapshot.LastDaySales;
+        }
 
         /// <summary>The estate's daily slave revolt chance, in percent.</summary>
         public float SlaveRevoltRisk => EstateEconomy.CalculateRevoltRisk(

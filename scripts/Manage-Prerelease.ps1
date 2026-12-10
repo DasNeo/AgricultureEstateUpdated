@@ -92,7 +92,7 @@ try {
             $entry.FullName -match '(^|[/\\])\.\.([/\\]|$)|\\|:') { throw "Unsafe archive path: $($entry.FullName)" }
         if ($entry.FullName.EndsWith('.dll', [StringComparison]::OrdinalIgnoreCase)) { $dlls += $entry.FullName }
     }
-    $expectedDlls = @('AgricultureEstate', 'AgricultureEstate.Application', 'AgricultureEstate.Domain') |
+    $expectedDlls = @('AgricultureEstate', 'AgricultureEstate.Application', 'AgricultureEstate.Domain', 'AgricultureEstate.Coop') |
         ForEach-Object { "Modules/AgricultureEstate/bin/Win64_Shipping_Client/$_.dll" }
     if (@(Compare-Object ($dlls | Sort-Object) ($expectedDlls | Sort-Object)).Count -ne 0) { throw 'Unexpected preview assemblies.' }
 } finally { $archive.Dispose() }

@@ -1,4 +1,3 @@
-using AgricultureEstate.l18n;
 using HarmonyLib;
 using System.Collections.Generic;
 using TaleWorlds.CampaignSystem;
@@ -26,21 +25,22 @@ namespace AgricultureEstate
         }
 
         /// <summary>
-        /// Returns whether estates may buy from this sale: the seller is a lord's party other than the
-        /// player's, standing in a town or castle.
+        /// Returns whether estates may buy from this sale: not on a Coop guest (estates are run by the
+        /// host), and the seller is a lord's party not led by a human player, standing in a town or castle.
         /// </summary>
         internal static bool CanBuyFrom(PartyBase? sellerParty)
         {
             var party = sellerParty?.MobileParty;
             var settlement = party?.CurrentSettlement;
-            return party != null && party != MobileParty.MainParty && sellerParty!.LeaderHero != null
+            return !CoopIntegration.IsGuest && party != null && !EstatePlayers.IsPlayerParty(party) && sellerParty!.LeaderHero != null
                 && settlement != null && (settlement.IsTown || settlement.IsCastle);
         }
 
         /// <summary>
-        /// For each estate around the sale's town or castle, buys offered prisoners at their ransom value
-        /// until the estate is full or the player runs out of gold. Bought prisoners are removed from both
-        /// rosters so the game's own sale does not sell or pay for them again. Manhunter makes it 20% cheaper.
+        /// For each estate around the sale's town or castle, every owner's in turn, buys offered prisoners
+        /// at their ransom value until the estate is full or its owner runs out of gold. Bought prisoners
+        /// are removed from both rosters so the game's own sale does not sell or pay for them again. The
+        /// owner's Manhunter perk makes it 20% cheaper.
         /// </summary>
         /// <param name="sellerParty">The selling lord's party.</param>
         /// <param name="offeredPrisoners">Prisoners in this sale; reduced in place as estates buy them.</param>
@@ -50,22 +50,24 @@ namespace AgricultureEstate
             var sellerPrisoners = sellerParty.PrisonRoster;
             foreach (Village boundVillage in currentSettlement.BoundVillages)
             {
-                if (!AgricultureEstateBehavior.TryGetEstate(boundVillage.Settlement, AgricultureEstateBehavior.LocalOwnerId, out OwnerEstate land) || !land.BuySlaves)
-                    continue;
+                foreach (OwnerEstate land in AgricultureEstateBehavior.EstatesIn(boundVillage.Settlement))
+                {
+                    if (!land.BuySlaves)
+                        continue;
 
-                // Removes bought prisoners from both rosters: the native sale must not sell or pay for them again.
-                (int bought, int cost) = EstatePrisonerTransfer.BuyForEstate(land, sellerPrisoners, offeredPrisoners, sellerParty.LeaderHero);
-                if (bought == 0)
-                    continue;
+                    // Removes bought prisoners from both rosters: the native sale must not sell or pay for them again.
+                    (int bought, int cost) = EstatePrisonerTransfer.BuyForEstate(land, sellerPrisoners, offeredPrisoners, sellerParty.LeaderHero);
+                    if (bought == 0)
+                        continue;
 
-                InformationManager.DisplayMessage(new InformationMessage(
-                    Localization.SetTextVariables("{=agricultureestate_boughtslaves}Your estate in {SETTLEMENT_NAME} bought a load of {SLAVE_BOUGHT_AMOUNT} slaves from {SELLER_LORD_NAME} in the markets of {SELLER_SETTLEMENT_NAME} at a cost of {PRICE}{GOLD_ICON} gold",
-                    new KeyValuePair<string, string?>("SETTLEMENT_NAME", boundVillage.Name.ToString()),
-                    new KeyValuePair<string, string?>("SLAVE_BOUGHT_AMOUNT", bought.ToString()),
-                    new KeyValuePair<string, string?>("SELLER_LORD_NAME", sellerParty.LeaderHero.Name.ToString()),
-                    new KeyValuePair<string, string?>("SELLER_SETTLEMENT_NAME", currentSettlement.Name.ToString()),
-                    new KeyValuePair<string, string?>("PRICE", cost.ToString()),
-                    new KeyValuePair<string, string?>("GOLD_ICON", null)).ToString()));
+                    EstateNotices.Show(land.OwnerId, "{=agricultureestate_boughtslaves}Your estate in {SETTLEMENT_NAME} bought a load of {SLAVE_BOUGHT_AMOUNT} slaves from {SELLER_LORD_NAME} in the markets of {SELLER_SETTLEMENT_NAME} at a cost of {PRICE}{GOLD_ICON} gold",
+                        new KeyValuePair<string, string?>("SETTLEMENT_NAME", boundVillage.Name.ToString()),
+                        new KeyValuePair<string, string?>("SLAVE_BOUGHT_AMOUNT", bought.ToString()),
+                        new KeyValuePair<string, string?>("SELLER_LORD_NAME", sellerParty.LeaderHero.Name.ToString()),
+                        new KeyValuePair<string, string?>("SELLER_SETTLEMENT_NAME", currentSettlement.Name.ToString()),
+                        new KeyValuePair<string, string?>("PRICE", cost.ToString()),
+                        new KeyValuePair<string, string?>("GOLD_ICON", null));
+                }
             }
         }
     }
