@@ -23,7 +23,7 @@ From Coop v0.1.9's `GameInterface.dll` patches:
 
 | AE touches | Synced by Coop? |
 | --- | --- |
-| Gold (`GiveGoldAction`) | Yes, through `Actions.Patches.GiveGoldActionPatches` |
+| Gold (`GiveGoldAction`) | Host only: on a guest, `Actions.Patches.GiveGoldActionPatches` skips it (`return ModInformation.IsServer`); nothing is forwarded |
 | Prisoner sales (`SellPrisonersAction`) | Yes |
 | Party prisoner and troop rosters | Yes (`TroopRosters`) |
 | Item rosters (estate goods, party inventory) | Yes (`ItemRosters`) |
@@ -38,7 +38,8 @@ From Coop v0.1.9's `GameInterface.dll` patches:
 2. **One estate per village.** Estates are saved as `Dictionary<Settlement, VillageLand>` under `"_village_land"`, which must not change. Two players can't own land in the same village.
 3. **Host doesn't see client actions.** Buying, selling, projects and prisoner transfers run only on the acting player's machine.
 4. **Simulation runs everywhere.** Each machine ticks its own estates, and the resulting gold and roster changes go through Coop's sync. That can double-apply or be rejected.
-5. **Client income isn't paid.** On the server the income postfix only pays the host's clan.
+5. **Client income isn't paid.** Daily gold is applied with `GiveGoldAction`, which only runs on the host, and there the income postfix only pays the host's clan. (`CalculateClanGoldChange` is gated by `IClanFinance.CanChangeGold`, which checks disconnects, settlements and battles, not host vs. guest.)
+6. **Guest purchases are free.** AE charges with `GiveGoldAction` (plots, projects, prisoner purchases), which is skipped on a guest. The guest gets the plots locally without paying.
 
 ## Proposed design
 
@@ -55,7 +56,7 @@ From Coop v0.1.9's `GameInterface.dll` patches:
 
 ## Alternative: local estates per player
 
-Each client keeps its own estates in a local file, outside the campaign save, and pays itself with `GiveGoldAction`. **Proposed:** reject it, because the host never knows who owns what, plot counts differ per player, and client hearth changes would desync. Kept here for reference.
+Each client keeps its own estates in a local file, outside the campaign save, and pays itself with `GiveGoldAction`. That payment can't work: Coop skips `GiveGoldAction` on guests. **Proposed:** reject it, also because the host never knows who owns what, plot counts differ per player, and client hearth changes would desync. Kept here for reference.
 
 ## Implementation notes
 
@@ -67,7 +68,7 @@ Each client keeps its own estates in a local file, outside the campaign save, an
 
 1. Option A or B for saving the owner?
 2. Compile-time Coop adapter assembly, or reflection only? An adapter would need Coop's assemblies at build time in CI.
-3. Does the server accept `GiveGoldAction` and roster changes requested by a client? Needs `GameInterface.dll` decompiled (`Services.Actions.Patches.GiveGoldActionPatches`, `Services.Clans.ClanFinance`).
+3. ~~Does the server accept `GiveGoldAction` requested by a client?~~ Answered 2026-12-10: no, a guest's `GiveGoldAction` is skipped and not forwarded. All gold changes must happen on the host. Roster changes from a guest are still unchecked.
 4. Is village hearth synced? Check `Services.Villages`. If not, should hearth effects run only on the host?
 5. Do clients see all estates (e.g. on nameplates) or only their own?
 6. Plot availability is shared per village: first come, first served?
@@ -76,3 +77,4 @@ Each client keeps its own estates in a local file, outside the campaign save, an
 
 - **2026-12-10, confirmed:** Coop stays an optional dependency; no Coop DLLs ship with AE (PR #37).
 - **2026-12-10, confirmed:** A saved owner alone isn't enough; the host must also learn about client actions.
+- **2026-12-10, found:** Coop v0.1.9 runs `GiveGoldAction` only on the host, so guests are neither charged by AE nor paid estate income.
