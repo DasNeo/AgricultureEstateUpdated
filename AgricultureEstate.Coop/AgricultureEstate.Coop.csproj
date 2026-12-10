@@ -13,10 +13,10 @@
     <TargetFramework>net48</TargetFramework>
     <Platforms>x64</Platforms>
     <RootNamespace>AgricultureEstate.Coop</RootNamespace>
-    <CoopVersion>v0.1.9</CoopVersion>
+    <CoopVersion>v0.1.7</CoopVersion>
     <CoopZipName>BannerlordCoop-$(CoopVersion).zip</CoopZipName>
     <CoopZipUrl>https://github.com/Bannerlord-Coop-Team/BannerlordCoop/releases/download/$(CoopVersion)/$(CoopZipName)</CoopZipUrl>
-    <CoopZipSha256>73bf6cd30ab31bd175f1cd0e3204dceb29e74e58102d008a7d8865a8163e8cde</CoopZipSha256>
+    <CoopZipSha256>44e28b71effcb89f7d778c0feade309cccc2d14f05ece0598b251945968f1257</CoopZipSha256>
     <CoopCacheDir>$(MSBuildThisFileDirectory)..\artifacts\coop-references\$(CoopVersion)\</CoopCacheDir>
     <CoopPinnedAssemblyDir>$(CoopCacheDir)Coop\bin\Win64_Shipping_Client</CoopPinnedAssemblyDir>
     <CoopAssemblyDir Condition="'$(CoopAssemblyDir)' == ''">$(COOP_ASSEMBLY_DIR)</CoopAssemblyDir>

@@ -91,7 +91,7 @@ namespace AgricultureEstate.Coop
         {
             if (!ModInformation.IsServer || !ContainerProvider.TryResolve(out INetwork network)
                 || !ContainerProvider.TryResolve(out IPlayerManager players)
-                || !players.TryGetCurrentConnectedPeer(controllerId, out NetPeer peer) || peer == null)
+                || !players.TryGetPeer(controllerId, out NetPeer peer) || peer?.ConnectionState != ConnectionState.Connected)
                 return false;
             network.Send(peer, new AgricultureEstateUpdate { Data = data });
             return true;

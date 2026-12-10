@@ -20,7 +20,7 @@ AgricultureEstate runs alongside the **Bannerlord Coop** mod, which is optional.
 - **Shared villages.** Plots for sale are shared by everyone, first come, first served. Every owner benefits from **Increase Patrols**, and everyone's patrol projects count toward the village limit of 8. The host sends shared changes to owners and anyone viewing that village's Land Management.
 - **The host decides.** Gold, prisoners and goods change on the host. Guests see the host's plot and project prices. If a price changes before a transaction reaches the host, the player gets the updated price and can try again. If prisoners change while the party screen is open, reopen the screen before submitting the transfer again.
 - **Stockpile and ledger for joined players.** Click **Stockpile** to choose which stacks to withdraw, or Shift-click to take everything. The open ledger refreshes when the host sends updated estates. Estate notices reach you while you are connected.
-- AgricultureEstate is built against Bannerlord Coop **v0.1.9**. If Coop changes its interfaces, joined players see **Land Management** greyed out with a note, and the host's estates keep working. The game log (`rgl_log`) has details.
+- This preview targets Bannerlord **1.4.8.119303** and Bannerlord Coop **v0.1.7**. The host and guests need the same AgricultureEstate preview. Live multiplayer gameplay still needs testing.
 
 Keep a backup of your campaign save before updating the mod or changing your mod list. Check the release notes for compatibility information.
 
