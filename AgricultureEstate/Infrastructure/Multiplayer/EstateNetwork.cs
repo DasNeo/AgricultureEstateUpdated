@@ -34,11 +34,35 @@ namespace AgricultureEstate
         internal static EstatePrices? HostPrices { get; private set; }
         internal static bool HostHasContractors { get; private set; }
 
+        private static readonly HostAnswerWatch HostAnswers = new HostAnswerWatch();
+        private static bool _silenceLogged;
+
+        /// <summary>
+        /// On a guest: true when the host never answered a request in time, which usually means the host runs
+        /// an AgricultureEstate build without Coop support or without AgricultureEstate.Coop.dll.
+        /// </summary>
+        internal static bool HostSeemsSilent
+        {
+            get
+            {
+                if (!HostAnswers.IsHostSilent(DateTime.UtcNow))
+                    return false;
+                if (!_silenceLogged)
+                {
+                    _silenceLogged = true;
+                    Debug.Print($"[AgricultureEstate] The Coop host has not answered estate requests for {HostAnswerWatch.Timeout.TotalSeconds:0} seconds. Check that the host runs the same AgricultureEstate version, including AgricultureEstate.Coop.dll.");
+                }
+                return true;
+            }
+        }
+
         internal static void Reset()
         {
             VillageWatches.Clear();
             HostPrices = null;
             HostHasContractors = false;
+            HostAnswers.Reset();
+            _silenceLogged = false;
         }
 
         /// <summary>On a guest: raised after the host's update replaced the guest's estates.</summary>
@@ -52,7 +76,10 @@ namespace AgricultureEstate
                 return false;
             try
             {
-                return bridge.SendToHost(EstateMessageCodec.Encode(request));
+                if (!bridge.SendToHost(EstateMessageCodec.Encode(request)))
+                    return false;
+                HostAnswers.RequestSent(DateTime.UtcNow);
+                return true;
             }
             catch (Exception ex)
             {
@@ -214,6 +241,7 @@ namespace AgricultureEstate
                 return;
             }
 
+            HostAnswers.AnswerReceived();
             HostPrices = update.Prices;
             HostHasContractors = update.HasContractors;
             ApplyUpdate(ownerId, update);
