@@ -53,6 +53,7 @@
     <string id="agricultureestate_coop_estate_prisoner_capacity" text="The estate has no room for all the prisoners you selected." />
     <string id="agricultureestate_coop_price_changed" text="The estate price changed. Check the current price and try again." />
     <string id="agricultureestate_coop_waiting_for_prices" text="Waiting for the host's estate prices." />
+    <string id="agricultureestate_coop_host_not_answering" text="The host isn't answering estate requests. Both players need the same AgricultureEstate version, including AgricultureEstate.Coop.dll." />
     <string id="agricultureestate_coop_request_unavailable" text="The estate request could not be sent to the host." />
     <string id="agricultureestate_coop_stockpile_changed" text="The selected goods are no longer available. Reopen the stockpile and try again." />
     <string id="agricultureestate_coop_stockpile_empty" text="The stockpile is empty." />
