@@ -37,6 +37,10 @@ namespace AgricultureEstate
     internal class LandManagementVM : ViewModel
     {
         private const string WaitingForPrices = "{=agricultureestate_coop_waiting_for_prices}Waiting for the host's estate prices.";
+        private const string HostNotAnswering = "{=agricultureestate_coop_host_not_answering}The host isn't answering estate requests. Both players need the same AgricultureEstate version, including AgricultureEstate.Coop.dll.";
+
+        /// <summary>Why a guest has no prices yet: still waiting, or a host that never answers.</summary>
+        private static string NoPrices => EstateNetwork.HostSeemsSilent ? HostNotAnswering : WaitingForPrices;
         private EstatePrices? Prices => IsGuest ? EstateNetwork.HostPrices : EstateComposition.CurrentPrices();
         private string? _settlementImageID;
         private OwnerEstate _village_land;
@@ -102,7 +106,7 @@ namespace AgricultureEstate
                 {
                     if (Prices is not EstatePrices prices)
                     {
-                        ShowMessage(WaitingForPrices);
+                        ShowMessage(NoPrices);
                         return false;
                     }
                     request.QuotedPrice = request.PriceAt(prices, HasContractors);
@@ -130,7 +134,7 @@ namespace AgricultureEstate
             InformationManager.DisplayMessage(new InformationMessage(new TextObject(text).ToString()));
 
         private void ShowPriceHint(Func<EstatePrices, string> format) =>
-            MBInformationManager.ShowHint(Prices is EstatePrices prices ? format(prices) : new TextObject(WaitingForPrices).ToString());
+            MBInformationManager.ShowHint(Prices is EstatePrices prices ? format(prices) : new TextObject(NoPrices).ToString());
 
         /// <summary>Returns the village picture for an estate's culture; also used by the ledger rows.</summary>
         internal static string VillageImageFor(OwnerEstate? land)
@@ -242,7 +246,7 @@ namespace AgricultureEstate
             get
             {
                 if (Prices is not EstatePrices prices)
-                    return new TextObject(WaitingForPrices).ToString();
+                    return new TextObject(NoPrices).ToString();
                 int cost = EstateEconomy.CalculateProjectCost(prices.ProjectCost, HasContractors);
                 return new TextObject("{=agricultureestate_ui_upgrade_cost}{COST} gold")
                     .SetTextVariable("COST", cost.ToString()).ToString();
