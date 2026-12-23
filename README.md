@@ -33,7 +33,7 @@ Keep a backup of your campaign save before updating the mod or changing your mod
 These steps are for Coop's standalone dedicated server. You don't need them if you host from inside the game. Tested with Bannerlord 1.5.7 and Bannerlord Coop v0.1.9.
 
 1. Install AgricultureEstate and its dependencies in the game on every player's PC, as described under [Installation](#installation).
-2. Stop the server. If `engine/Modules` in the server's folder already has an `AgricultureEstate` folder, delete it.
+2. Stop the server. If `engine/Modules` in the server's folder already has an `AgricultureEstate` folder, keep a copy of its `settings.xml` if you changed it, then delete the folder.
 3. Copy these folders from the game's `Modules` folder to the server's `engine/Modules`:
    - `Bannerlord.Harmony`
    - `Bannerlord.ButterLib`
@@ -46,7 +46,7 @@ These steps are for Coop's standalone dedicated server. You don't need them if y
 
 Good to know:
 
-- **Settings.** MCM's settings don't apply on the server, so it always uses AgricultureEstate's default prices and settings.
+- **Settings.** MCM doesn't run on the server. Change prices and other settings in `engine/Modules/AgricultureEstate/settings.xml` instead, then restart the server. The file has the default values and the allowed ranges. If a value is missing or invalid, the server uses its default and says so in the log. This needs version 1.5.2.0 or later.
 - **"Broken" badge.** The server manager may show AgricultureEstate as broken. That rating comes from a community list and can be about older versions.
 - **Messages in the server log.** `Cannot load: 0Harmony.dll` and `Cannot find` messages for Harmony, ButterLib, UIExtenderEx and MCM are expected, because these mods have no server files. AgricultureEstate is running when the log shows `[AgricultureEstate] Harmony patches applied.` and `[AgricultureEstate] Coop adapter loaded.`
 - **"The host isn't answering estate requests".** AgricultureEstate isn't running on the server. Check that it is enabled there, is version 1.5.1.0 or later, and has a `bin/Win64_Shipping_Server` folder.
