@@ -1,7 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
-using System.Reflection;
 using TaleWorlds.Library;
 
 namespace AgricultureEstate
@@ -17,15 +15,7 @@ namespace AgricultureEstate
         private const string AdapterFile = "AgricultureEstate.Coop.dll";
         private const string AdapterType = "AgricultureEstate.Coop.CoopBridge";
 
-        // Assemblies the adapter references; InstallResolver resolves only these.
-        private static readonly string[] AdapterDependencies =
-        {
-            "Common", "GameInterface", "LiteNetLib", "protobuf-net", "protobuf-net.Core", "Autofac", "Serilog",
-            "AgricultureEstate", "AgricultureEstate.Application", "AgricultureEstate.Domain"
-        };
-
         private static bool _loadAttempted;
-        private static bool _resolverInstalled;
 
         /// <summary>The Coop adapter, or null without Coop or before <see cref="OnGameStart"/>.</summary>
         public static ICoopBridge? Bridge { get; private set; }
@@ -63,16 +53,13 @@ namespace AgricultureEstate
         {
             try
             {
-                string? directory = Path.GetDirectoryName(typeof(CoopIntegration).Assembly.Location);
-                string path = Path.Combine(directory ?? "", AdapterFile);
+                string path = OptionalAssembly.PathOf(AdapterFile);
                 if (!File.Exists(path))
                 {
                     Debug.Print($"[AgricultureEstate] Coop is loaded but {AdapterFile} is missing; Coop guests get no estates.");
                     return null;
                 }
-                InstallResolver();
-                Type? type = Assembly.LoadFrom(path).GetType(AdapterType, throwOnError: true);
-                var bridge = (ICoopBridge)Activator.CreateInstance(type);
+                var bridge = OptionalAssembly.Create<ICoopBridge>(path, AdapterType);
                 Debug.Print("[AgricultureEstate] Coop adapter loaded.");
                 return bridge;
             }
@@ -82,25 +69,6 @@ namespace AgricultureEstate
                 Debug.Print($"[AgricultureEstate] Loading the Coop adapter failed; Coop guests get no estates.{Environment.NewLine}{ex}");
                 return null;
             }
-        }
-
-        /// <summary>
-        /// Lets the adapter bind to the Coop assemblies already loaded from Coop's module folder; the
-        /// runtime doesn't look there for references of an assembly in another folder.
-        /// </summary>
-        private static void InstallResolver()
-        {
-            if (_resolverInstalled)
-                return;
-            _resolverInstalled = true;
-            AppDomain.CurrentDomain.AssemblyResolve += (_, args) =>
-            {
-                string name = new AssemblyName(args.Name).Name;
-                if (!AdapterDependencies.Contains(name))
-                    return null;
-                return AppDomain.CurrentDomain.GetAssemblies()
-                    .FirstOrDefault(assembly => !assembly.IsDynamic && assembly.GetName().Name == name);
-            };
         }
     }
 }

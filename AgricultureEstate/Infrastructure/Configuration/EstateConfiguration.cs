@@ -1,22 +1,31 @@
 namespace AgricultureEstate
 {
     /// <summary>
-    /// Current values of the <see cref="Settings"/>, falling back to the same defaults when MCM
-    /// settings are not available. Read on every use, so changes in MCM apply immediately.
+    /// Current values of the mod's settings, falling back to <see cref="DefaultEstateSettings"/> when MCM
+    /// is not loaded. Read on every use, so changes in MCM apply immediately.
     /// </summary>
     internal static class EstateConfiguration
     {
-        public static int PlotBuyPrice => Settings.Instance?.PlotBuyPrice ?? 800;
-        public static int PlotSellPrice => Settings.Instance?.PlotSellPrice ?? 200;
-        public static int UndevelopedPlotBuyPrice => Settings.Instance?.UndevelopedPlotBuyPrice ?? 400;
-        public static int UndevelopedPlotSellPrice => Settings.Instance?.UndevelopedPlotSellPrice ?? 200;
-        public static int ProjectCost => Settings.Instance?.ProjectCost ?? 20000;
-        public static int ProjectDurationHours => (Settings.Instance?.ProjectTime ?? 10) * 24;
-        public static float LandRentScale => Settings.Instance?.LandRentScale ?? 1;
-        public static float SlaveProductionScale => Settings.Instance?.SlaveProductionScale ?? 1;
-        public static bool AllowAllPrisonersAsSlaves => Settings.Instance?.AllowAllPrisonersAsSlaves ?? false;
-        public static int InitialAvailablePlots => Settings.Instance?.InitialAvailablePlots ?? 10;
-        public static int InitialAvailableUndevelopedPlots => Settings.Instance?.InitialAvailableUndevelopedPlots ?? 20;
-        public static bool EnableVillageGrowth => Settings.Instance?.EnableVillageGrowth ?? true;
+        private static readonly IEstateSettings Defaults = new DefaultEstateSettings();
+
+        /// <summary>Where the settings come from; null without MCM. Set by <see cref="McmIntegration"/>.</summary>
+        internal static IEstateSettingsSource? Source { get; set; }
+
+        private static IEstateSettings Current => Source?.Current ?? Defaults;
+
+        public static int PlotBuyPrice => Current.PlotBuyPrice;
+        public static int PlotSellPrice => Current.PlotSellPrice;
+        public static int UndevelopedPlotBuyPrice => Current.UndevelopedPlotBuyPrice;
+        public static int UndevelopedPlotSellPrice => Current.UndevelopedPlotSellPrice;
+        public static int ProjectCost => Current.ProjectCost;
+        public static int ProjectDurationHours => Current.ProjectTime * 24;
+        public static float LandRentScale => Current.LandRentScale;
+        public static float SlaveProductionScale => Current.SlaveProductionScale;
+        public static float SlaveDeclineModifier => Current.SlaveDeclineModifier;
+        public static bool DestroyPlotsOnWar => Current.DestroyPlotsOnWar;
+        public static bool AllowAllPrisonersAsSlaves => Current.AllowAllPrisonersAsSlaves;
+        public static int InitialAvailablePlots => Current.InitialAvailablePlots;
+        public static int InitialAvailableUndevelopedPlots => Current.InitialAvailableUndevelopedPlots;
+        public static bool EnableVillageGrowth => Current.EnableVillageGrowth;
     }
 }
