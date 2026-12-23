@@ -10,9 +10,9 @@ The goal is for every player in a Coop session to own and run their own estates,
 
 ## Current state
 
-**Found 2026-12-21: AE does not work in Coop v0.1.9 sessions.** Coop v0.1.9 always runs the campaign on a dedicated server, and AE can't load there (see "Coop's dedicated server" below). Guests see "The host isn't answering estate requests". Whether and how to support the server is open question 12.
+**Found 2026-12-21, corrected 2026-12-23: AE does not work on Coop's standalone dedicated server.** It can't load there (see "Coop's two kinds of server" below), so guests see "The host isn't answering estate requests". Whether and how to support it is open question 12. Hosting from inside the game runs the normal game with the same mods, so AE should load there; that is not yet tested.
 
-**Implemented in PR #41 (issue #40), version 1.5.0.0 since PR #44:** every player owns and runs their own estates as designed below. The host owns all estate data and runs every change; guests send requests through an optional adapter, `AgricultureEstate.Coop.dll`, built against Coop v0.1.9. See "Implementation" below. It assumed a host who plays on the server machine, which Coop v0.1.9 doesn't have. The rest of this section describes the host-only state from PR #37 that it replaces.
+**Implemented in PR #41 (issue #40), version 1.5.0.0 since PR #44:** every player owns and runs their own estates as designed below. The host owns all estate data and runs every change; guests send requests through an optional adapter, `AgricultureEstate.Coop.dll`, built against Coop v0.1.9. See "Implementation" below. The rest of this section describes the host-only state from PR #37 that it replaces.
 
 **Confirmed** (PR #37, superseded by the above):
 
@@ -48,21 +48,36 @@ From Coop v0.1.9's `GameInterface.dll` and `Coop.Core.dll` (decompiled, not test
 - **A returning guest is matched only by controller ID** (`ResolveCharacterState`): Coop gives back their hero, clan and party, or creates a new character if the ID is unknown. Joining from another account or platform means a new character. Coop's Steam ban list uses the same ID.
 - **Player registrations are saved by the host** in a `.json` file beside the campaign save (`CoopSaveManager`).
 - **The host role can't be handed over.** The host plays the campaign's main hero, and the campaign and the `.json` stay on the host's machine. Coop's `CoopSessionMigrator` only moves a dead player's data to their heir. Another player can only host after being sent both files by hand, and then plays the original host's character. That's an edge case, not something to design around: the `"host"` owner's estates stay with the main hero either way.
-  - **Superseded 2026-12-21:** in Coop v0.1.9 nobody plays the main hero. The campaign runs on a dedicated server with no main hero, and the player who clicks Host joins it as a client (see "Coop's dedicated server"). Who gets the `"host"` estates is open question 13.
+  - **Corrected 2026-12-23:** the player who clicks Host doesn't play inside the server process; they join it as a client with their own platform ID (see "Coop's two kinds of server"). So they probably don't play the main hero, unlike what the text above says. Who gets the `"host"` estates is open question 13.
 
-## Coop's dedicated server
+## Coop's two kinds of server
 
-**Found 2026-12-21**, from Coop v0.1.9's source and a tester's client and server logs:
+**Found 2026-12-21, corrected 2026-12-23**, from Coop v0.1.9's source and a tester's client and server logs. The first version of this section wrongly said every session runs on the dedicated server.
 
-- **Every session runs on a dedicated server.** With Steam, clicking Host starts a separate `Bannerlord.exe` as the server (`ServerProcessManager`), and the hosting player joins it as a client. Off Steam, the hosting instance becomes the server and the player joins from a second instance (`CoopartiveMultiplayerExperience`). The tester's server ran from Coop's server package ("Server TUI": an `engine` folder with a bundled .NET runtime and a `server-config.json` listing the modules).
-- **So every human player is a guest.** The server has no main hero, main party or player clan (comments throughout Coop's `GameInterface`, for example `PlayerSiegeTargetScoringPatches`).
+| | Hosted from the game | Standalone dedicated server |
+| --- | --- | --- |
+| Started by | **Host Co-op Sandbox** in the game | Coop's separate server package ("Server TUI", an `engine` folder) |
+| Process | The normal `Bannerlord.exe` with `/singleplayer /server` and the hosting game's active modules (`ServerLaunchArguments`) | A server engine with its own .NET runtime, modules from `server-config.json` |
+| Mod DLLs from | `bin\Win64_Shipping_Client` | `bin\Win64_Shipping_Server` |
+| Harmony, MCM, UI | Expected to load as in single player | Not loaded on the tester's server |
+| Main hero | The save's (Coop's comments: a "listen host" has its own hero and clan) | None |
+| AE | Should work, **not tested** | Doesn't load |
+
+Hosted from the game:
+
+- **The server is a second game instance.** With Steam, clicking Host starts it (`ServerProcessManager`) and the hosting player joins it as a client. Off Steam, the hosting instance becomes the server and the player joins from a second instance (`CoopartiveMultiplayerExperience`).
+- **So every human player, the hosting one included, is a guest to AE** and has their own platform ID as owner ID. The server's `"host"` owner is the save's main hero.
+
+Standalone dedicated server:
+
+- **It has no main hero, main party or player clan** (comments throughout Coop's `GameInterface`, for example `PlayerSiegeTargetScoringPatches`).
 - **The server loads mod DLLs only from `bin\Win64_Shipping_Server`.** Coop's own server build is in `engine\Modules\Coop\bin\Win64_Shipping_Server` and is checked against Coop's release pins. Module XML, strings and assets are read from `engine\Modules\<module>` as usual.
 - **No third-party code mods loaded on the tester's server:** Harmony (`0Harmony.dll` failed to load), ButterLib, UIExtenderEx, MCM, the OpenSource mods and AE. Coop's server instructions advise against third-party mods ("it is best to not run 3rd party mods").
 - **Without AE's DLLs on the server, guest requests are dropped.** The server logs `No type is registered for serialization id 741805287`, which is Coop's ID for `AgricultureEstate.Coop.AgricultureEstateRequest`. The guest waits for an answer that never comes.
-- **With AE's client DLLs copied into `bin\Win64_Shipping_Server`, the server crashes while starting** (exit code 5): a type scan over `AgricultureEstate.dll` fails with `ReflectionTypeLoadException` because `Settings` derives from an MCM class and MCMv5 isn't there. The scan's caller isn't confirmed; Bannerlord's save system scans loaded assemblies for save definers. Removing the copy lets the server start again.
+- **With AE's client DLLs copied into `bin\Win64_Shipping_Server`, the server crashes while starting** (exit code 5): a type scan over `AgricultureEstate.dll` fails with `ReflectionTypeLoadException` because `Settings` derives from an MCM class and MCMv5 isn't there. The scan's caller isn't confirmed; Bannerlord's save system scans loaded assemblies for save definers.
 - **The server code isn't public.** Coop's repository has no code for its server modules (`DedicatedServer.Windows`, `DedicatedServer.Linux`) or their assembly resolver; they ship as a separate package, and Coop's comments call the released server obfuscated. The public server reference assemblies (`Bannerlord.ReferenceAssemblies.Server.Core`) have no campaign assemblies, so there is nothing to compile a server build against.
 
-**What AE would need to run there:**
+**What AE would need to run on the standalone server:**
 
 1. **No MCM, Harmony or UI types in what the server loads.** `AgricultureEstate.dll` references MCM (`Settings`), Harmony (`SubModule` and the clan income, hearth change, hearth level, prisoner sale, party screen and nameplate patches) and Gauntlet screens. One such type is enough to fail a type scan. Simulation, saving, the network handling and the Coop adapter would move to an assembly without those references; settings, screens and patches to client-only assemblies.
 2. **Saved types kept identical.** Same class and field IDs, names and namespaces. Whether moving saved types to another assembly is safe for existing saves must be checked first.
@@ -74,10 +89,10 @@ From Coop v0.1.9's `GameInterface.dll` and `Coop.Core.dll` (decompiled, not test
 **Options (Proposed, open question 12):**
 
 - **A. Server-safe build.** Split the assemblies as above and ship a `bin\Win64_Shipping_Server` copy of the server-safe ones. Large, and blind without the server package; also depends on whether Coop's server lets mods use Harmony at all.
-- **B. Declare Coop v0.1.9 unsupported for now.** The README says AE doesn't work in Coop sessions, and the guest's message says the server doesn't run AE instead of blaming versions. Small.
-- **C. Ask the Coop team** whether their server is meant to run third-party code mods, whether Harmony is available to mods there, and whether server reference assemblies or a listen-server mode are planned.
+- **B. Declare the standalone server unsupported for now.** The README says to host from inside the game, and the guest's message also names a server that can't run AE instead of only blaming versions. Small.
+- **C. Ask the Coop team** whether their server is meant to run third-party code mods, whether Harmony is available to mods there, and whether server reference assemblies are planned.
 
-**Proposed:** B now and C in parallel; A only once C shows the server can run mods.
+**Proposed:** test hosting from the game first; B now and C in parallel; A only once C shows the server can run mods.
 
 ## Problems
 
@@ -94,7 +109,7 @@ From Coop v0.1.9's `GameInterface.dll` and `Coop.Core.dll` (decompiled, not test
 
 1. **Saved owner.** Each estate records its owner.
    - **Confirmed 2026-12-10:** the owner is a player ID, saved as a string.
-     - **Host:** `"host"` in the host's save, for single player and for the Coop host alike. Coop's host ID, `"Server"`, maps to it, so a single-player save carries over unchanged when hosted in Coop, and back. These estates belong to the campaign's main hero, whoever plays it. **Found 2026-12-21:** on Coop v0.1.9's dedicated server nobody plays the main hero, so these estates have no player; open question 13.
+     - **Host:** `"host"` in the host's save, for single player and for the Coop host alike. Coop's host ID, `"Server"`, maps to it, so a single-player save carries over unchanged when hosted in Coop, and back. These estates belong to the campaign's main hero, whoever plays it. **Found 2026-12-21:** the hosting player joins as a client with their own ID, and the standalone server has no main hero, so these estates may have no player; open question 13.
      - **Guest:** their Coop controller ID, which is their platform user ID (the Steam ID on Steam).
      - **Income:** paid to the owner's current clan. For the host that's `Clan.PlayerClan`; for a guest it's looked up through Coop's `PlayerManager` (`Player.ClanId`). War seizure checks the faction of that clan.
      - **Clan changes:** a player who joins or leaves a clan keeps their estates, so estates never merge.
@@ -116,7 +131,7 @@ Each client keeps its own estates in a local file, outside the campaign save, an
 
 ## Implementation (issue #40)
 
-Merged in PR #41; compiles and unit-tests pass. Tested in-game on 2026-12-21 only as far as the guest side: the server never ran AE (see "Coop's dedicated server"). Architecture details: [docs/ARCHITECTURE.md](../../ARCHITECTURE.md#bannerlord-coop).
+Merged in PR #41; compiles and unit-tests pass. Tested in-game on 2026-12-21 only as far as the guest side: the tester used the standalone server, which never ran AE (see "Coop's two kinds of server"). Architecture details: [docs/ARCHITECTURE.md](../../ARCHITECTURE.md#bannerlord-coop).
 
 - **Adapter.** `AgricultureEstate.Coop.dll` (optional, shipped beside the mod) implements `ICoopBridge` against Coop v0.1.9. `AgricultureEstate.dll` loads it by reflection only when Coop's `GameInterface` is loaded, so it keeps no Coop reference. The build downloads the pinned Coop release (SHA-256 checked) for compile-time references; CI needs no extra step.
 - **Messages.** Two protobuf messages carry bytes encoded by `EstateMessageCodec` (Application layer, versioned, unit-tested): `EstateRequest` (guest → host) and `EstateUpdate` (host → guest: all the guest's estates, the shared state of their villages and of the village asked about, the result, and notices).
@@ -149,8 +164,8 @@ Merged in PR #41; compiles and unit-tests pass. Tested in-game on 2026-12-21 onl
 9. ~~When a player leaves a clan, do any estates go with them?~~ **Answered 2026-12-10:** yes, as they belong to the player.
 10. What happens to a player's estates when Coop removes the player (`PlayerDeletionHandler`, not yet checked), or when they have no clan to pay? **Proposed:** the estates stay saved and unpaid until the player returns. Returning the land to the village, as in a war seizure, is the alternative. Still open. What the issue #40 build does meanwhile: while Coop can't name the owner's hero, their estates stay saved, keep producing without perks, pay no income (no clan to pay), aren't seized in war, and buy no prisoners.
 11. ~~Also write the host's estate to `"_village_land"` for a few releases?~~ **Confirmed 2026-12-10:** no, only `"_estates_v2"` is written. An older AE version ignores the new key and shows no estates in such a save. If it is then saved and loaded again in a newer version, the newer version reads `"_estates_v2"` and loses what was changed in the older version. To mention in the release notes.
-12. Support Coop's dedicated server, and how? Options A (server-safe build), B (declare it unsupported for now) and C (ask the Coop team) are in "Coop's dedicated server". **Proposed:** B now and C in parallel; A only if the server can run mods. Open.
-13. Who owns the `"host"` estates on a dedicated server, where nobody plays the main hero? These are all estates from a single-player save and those bought by the main hero. Ideas, none agreed: the player who takes over the single-player character (if Coop pairs one), the first player to claim them, or nobody until a rule is decided. Open.
+12. Support Coop's standalone dedicated server, and how? Options A (server-safe build), B (declare it unsupported for now) and C (ask the Coop team) are in "Coop's two kinds of server". **Proposed:** B now and C in parallel; A only if the server can run mods. Open.
+13. Who owns the `"host"` estates in Coop, if nobody plays the main hero? These are the estates from a single-player save. To check first when hosting from the game: which character the hosting player gets. Ideas, none agreed: the player who takes over the single-player character (if Coop pairs one), the first player to claim them, or nobody until a rule is decided. Open.
 
 ## Decision log
 
@@ -173,4 +188,5 @@ Merged in PR #41; compiles and unit-tests pass. Tested in-game on 2026-12-21 onl
 - **2026-12-10, implemented (issue #40, `feature/coop-integration`, not tested in-game):** the optional adapter `AgricultureEstate.Coop.dll` against Coop v0.1.9; guest requests and host updates; host-only simulation for every owner with each owner's hero; income to each owner's current clan; per-owner prisoner hand-offs and purchases; Land Management and the ledger for guests. Guests withdraw their whole stockpile instead of using a stash screen.
 - **2026-12-10, PR #41 review follow-up:** one host command for prisoner transfers, stale-roster and price-quote checks, live shared village and ledger updates, and selective guest stockpile withdrawals. The Coop message format is now version 2.
 - **2026-12-21, implemented (PR #44):** mod version 1.5.0.0 so Coop's module check catches mismatched AE builds; guests are told when the host doesn't answer estate requests.
-- **2026-12-21, found:** Coop v0.1.9 always runs the campaign on a dedicated server without a main hero; every human player is a guest. The server loads mod DLLs only from `bin\Win64_Shipping_Server`, didn't load Harmony, MCM or other third-party code mods, and its code isn't public. AE doesn't load there, so guests' requests are dropped; with AE's client DLLs copied in, the server crashes on the missing MCM. AE doesn't work in Coop v0.1.9 sessions. Server support is open question 12, the `"host"` estates open question 13.
+- **2026-12-21, found:** AE can't load on Coop's standalone dedicated server, which has no main hero, loads mod DLLs only from `bin\Win64_Shipping_Server` and didn't load Harmony or MCM; its code isn't public. Guests' requests are dropped there; with AE's client DLLs copied in, the server crashes on the missing MCM. Server support is open question 12.
+- **2026-12-23, corrected:** not every session uses that server. Hosting from the game starts the normal `Bannerlord.exe` with the same mods, where AE should load; not tested. The hosting player joins it as a client, so who owns the `"host"` estates is open question 13.
