@@ -63,12 +63,14 @@ $checksum = (Get-Content -LiteralPath "$zipPath.sha256" -Raw).Trim()
 if ($checksum -ne "$actualHash  $zipName") { throw 'Preview checksum mismatch.' }
 
 # Players see this name, so describe the contents instead of the PR.
-$uploadName = "AgricultureEstate-$version.zip"
+$isCoop = $pr.head.ref.EndsWith('-coop')
+$uploadName = if ($isCoop) { "AgricultureEstate-Coop-$version.zip" } else { "AgricultureEstate-$version.zip" }
 $uploadPath = Join-Path $OutputDirectory $uploadName
 Move-Item -LiteralPath $zipPath -Destination $uploadPath -Force
-$displayName = "Agriculture Estate Updated $version"
+$displayName = if ($isCoop) { "Agriculture Estate Updated Coop preview $version" } else { "Agriculture Estate Updated $version" }
 $description = "For Bannerlord $GameVersion. Mod $modVersion built against reference package $Package " +
     "(commit $($SourceCommit.Substring(0, 12))). Requires Harmony and MCM v5."
+if ($isCoop) { $description = "Coop preview. $description" }
 
 if ($env:GITHUB_OUTPUT) {
     "file=$uploadPath`nversion=$version`ndisplay_name=$displayName`ndescription=$description" >> $env:GITHUB_OUTPUT
