@@ -31,6 +31,9 @@ namespace AgricultureEstate
         /// <summary>Whether <paramref name="ownerId"/> is the player on this machine.</summary>
         public static bool IsLocal(string ownerId) => ownerId == LocalOwnerId;
 
+        // Hero.MainHero throws if the campaign has no player character, which a Coop server may not have.
+        private static Hero? MainHero => CharacterObject.PlayerCharacter?.HeroObject;
+
         /// <summary>
         /// Returns the hero playing an owner now: the main hero for the local player, else the Coop player's
         /// current hero. Null if the owner isn't known to Coop (for example a guest removed from the session).
@@ -38,7 +41,7 @@ namespace AgricultureEstate
         public static Hero? HeroOf(string ownerId)
         {
             if (IsLocal(ownerId))
-                return Hero.MainHero;
+                return MainHero;
             if (ownerId == EstateOwners.Host || CoopIntegration.Bridge == null)
                 return null;
             return CoopIntegration.Bridge.TryGetHero(ownerId, out Hero hero) ? hero : null;
@@ -47,17 +50,20 @@ namespace AgricultureEstate
         /// <summary>Returns the owner's current clan, which estate income is paid to.</summary>
         public static Clan? ClanOf(string ownerId) => HeroOf(ownerId)?.Clan;
 
-        /// <summary>Returns the party of the owner's hero, used for prisoner and goods transfers.</summary>
+        /// <summary>
+        /// Returns the party of the owner's hero, used for prisoner and goods transfers and prices. Null if they
+        /// have none, as for the main hero on a Coop server, where Coop removes the main party.
+        /// </summary>
         public static MobileParty? PartyOf(string ownerId)
         {
             if (IsLocal(ownerId))
-                return MobileParty.MainParty;
+                return CoopSession.IsServer ? null : MobileParty.MainParty;
             return HeroOf(ownerId)?.PartyBelongedTo;
         }
 
         /// <summary>Whether a human player controls this hero: the main hero or a Coop guest's.</summary>
         public static bool IsPlayerHero(Hero? hero) =>
-            hero != null && (hero == Hero.MainHero
+            hero != null && (hero == MainHero
                 || (CoopIntegration.Bridge?.TryGetControllerId(hero, out _) ?? false));
 
         /// <summary>Whether a human player leads this party.</summary>

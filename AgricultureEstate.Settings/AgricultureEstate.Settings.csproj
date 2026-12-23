@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Optional MCM adapter: the mod's settings page. AgricultureEstate.dll loads it only when MCM is loaded
+    (McmIntegration) and keeps no MCM reference, because the game refuses a mod whose DLL has a type
+    it can't load. Coop's dedicated server has no MCM.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <Platforms>x64</Platforms>
+    <RootNamespace>AgricultureEstate</RootNamespace>
+    <ModuleId>AgricultureEstate</ModuleId>
+    <GameFolder>$(BANNERLORD_GAME_DIR)</GameFolder>
+    <DeployToGame Condition="'$(DeployToGame)' == ''">false</DeployToGame>
+    <GameModuleBinDir Condition="'$(GameModuleBinDir)' == '' and '$(GameFolder)' != ''">$(GameFolder)\Modules\$(ModuleId)\bin\Win64_Shipping_Client</GameModuleBinDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AgricultureEstate\AgricultureEstate.csproj" Private="false" />
+    <PackageReference Include="Bannerlord.MCM" Version="5.11.3" />
+  </ItemGroup>
+
+  <Target Name="DeployMod" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true'">
+    <Error Condition="'$(GameModuleBinDir)' == ''" Text="Deployment requires GameFolder (or BANNERLORD_GAME_DIR), or an explicit GameModuleBinDir." />
+    <ItemGroup>
+      <McmAdapterArtifacts Include="$(TargetDir)AgricultureEstate.Settings.dll;$(TargetDir)AgricultureEstate.Settings.pdb" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(McmAdapterArtifacts.Identity)')" Text="Missing mod artifact: %(McmAdapterArtifacts.Identity). Build with debug symbols enabled before deployment." />
+    <MakeDir Directories="$(GameModuleBinDir)" />
+    <Copy SourceFiles="@(McmAdapterArtifacts)" DestinationFolder="$(GameModuleBinDir)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Deployed the MCM adapter to $(GameModuleBinDir)." />
+  </Target>
+</Project>
