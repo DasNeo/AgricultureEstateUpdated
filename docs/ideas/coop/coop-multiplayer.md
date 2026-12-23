@@ -10,7 +10,7 @@ The goal is for every player in a Coop session to own and run their own estates,
 
 ## Current state
 
-**Found 2026-12-21, corrected 2026-12-23: AE does not work on Coop's standalone dedicated server yet.** It can't load there (see "Coop's two kinds of server" below), so guests see "The host isn't answering estate requests". Hosting from inside the game runs the normal game with the same mods, so AE should load there; that is not yet tested. Remaining work: issue #46.
+**Since version 1.5.1.0 (2026-12-23) AE runs on Coop's standalone dedicated server.** Tested there: prices, buying a plot, saving and loading. Not yet tested: daily income, production, projects, prisoners, a second player. Version 1.5.0.0 can't load there (see "Coop's two kinds of server" below), so its guests see "The host isn't answering estate requests". Hosting from inside the game runs the normal game with the same mods, so AE should load there; that is not yet tested. Remaining work: issue #46.
 
 **Implemented in PR #41 (issue #40), version 1.5.0.0 since PR #44:** every player owns and runs their own estates as designed below. The host owns all estate data and runs every change; guests send requests through an optional adapter, `AgricultureEstate.Coop.dll`, built against Coop v0.1.9. See "Implementation" below. The rest of this section describes the host-only state from PR #37 that it replaces.
 
@@ -61,7 +61,7 @@ From Coop v0.1.9's `GameInterface.dll` and `Coop.Core.dll` (decompiled, not test
 | Mod DLLs from | `bin\Win64_Shipping_Client` | `bin\Win64_Shipping_Server` |
 | Harmony, MCM, UI | Expected to load as in single player | Harmony and the game's UI DLLs ship inside Coop's server module; MCM is missing |
 | Main hero | The save's, played by nobody; Coop removes the main party (`RemoveMainParty`) | The save's or none, played by nobody; no main party |
-| AE | Should work, **not tested** | Doesn't load |
+| AE | Should work, **not tested** | Loads since 1.5.1.0; basics tested |
 
 Hosted from the game:
 
@@ -76,7 +76,7 @@ Standalone dedicated server:
 - **The server loads mod DLLs only from `bin\Win64_Shipping_Server`.** Coop's own server build is in `engine\Modules\Coop\bin\Win64_Shipping_Server` and is checked against Coop's release pins. Module XML, strings and assets are read from `engine\Modules\<module>` as usual.
 - **No third-party code mods loaded on the tester's server:** the Harmony mod, ButterLib, UIExtenderEx, MCM, the OpenSource mods and AE. Coop's server instructions advise against third-party mods ("it is best to not run 3rd party mods").
 - **Without AE's DLLs on the server, guest requests are dropped.** The server logs `No type is registered for serialization id 741805287`, which is Coop's ID for `AgricultureEstate.Coop.AgricultureEstateRequest`. The guest waits for an answer that never comes.
-- **With AE's client DLLs copied into `bin\Win64_Shipping_Server`, the server crashes while starting** (exit code 5): a type scan over `AgricultureEstate.dll` fails with `ReflectionTypeLoadException` because `Settings` derives from an MCM class and MCMv5 isn't there. The scan's caller isn't confirmed; Bannerlord's save system scans loaded assemblies for save definers.
+- **With AE's client DLLs copied into `bin\Win64_Shipping_Server`, the server crashes while starting** (exit code 5): a type scan over `AgricultureEstate.dll` fails with `ReflectionTypeLoadException` because `Settings` derives from an MCM class and MCMv5 isn't there. The caller is probably the game's module loader (`Module.CollectModuleAssemblyTypes`), which calls `GetTypes()` on every mod DLL and refuses the mod if that fails.
 - **The server code isn't public.** Coop's repository has no code for its server modules (`DedicatedServer.Windows`, `DedicatedServer.Linux`) or their assembly resolver; they ship as a separate package, and Coop's comments call the released server obfuscated. The public server reference assemblies (`Bannerlord.ReferenceAssemblies.Server.Core`) have no campaign assemblies, but the server package itself does (see below).
 
 **What the server package contains (found 2026-12-23).** The maintainer downloaded the package for Coop v0.1.9 / Bannerlord 1.5.7. Its files were only read; the server was not run.
@@ -87,12 +87,12 @@ Standalone dedicated server:
 - **Third-party mods are expected.** The server manager (`ServerGUI.exe`) has a Mods page with compatibility records. They list a mod with its own Coop adapter as running on the server as it is, and MCM's settings core as working there.
 - **License:** private use, building and testing are allowed for noncommercial use; redistribution isn't. Starting the server requires accepting its EULA. So the package must not be committed or shipped, and CI can't use it.
 
-Matching references don't prove that AE runs there. Not yet known: whether Coop's Harmony can be loaded by the time AE's `SubModule` is constructed, and what fails after MCM.
+Matching references don't prove that AE runs there. **Checked 2026-12-23 with version 1.5.1.0, outside the server:** on .NET 8, with the server's DLLs and Coop's Harmony 2.4.2, all of AE's types load, `SubModule` starts and its attribute patches apply. **Found on the maintainer's server the same day:** Coop's server module (`DedicatedServer.Windows`) always loads last and only then installs the resolver for Coop's Harmony, so patching in `OnSubModuleLoad` failed with a missing `0Harmony`. AE now patches in `OnBeforeInitialModuleScreenSetAsRoot` when Harmony isn't loaded yet. The server also needs the same community mods enabled as the players (Harmony, ButterLib, UIExtenderEx, MCM), as Coop compares the lists, even though their DLLs don't load there. In play, a guest got prices, bought a plot and still had it after a server restart; the server logs showed no errors. No in-game day passed, so the daily and hourly simulation hasn't run there yet.
 
-**What AE needs to run on the standalone server (Proposed):**
+**What AE needs to run on the standalone server (1–3 implemented 2026-12-23, version 1.5.1.0; 4 open):**
 
-1. **Start without MCM.** No type in `AgricultureEstate.dll` may need MCM to load, so `Settings` moves out of it or is otherwise made optional. `EstateConfiguration` then supplies defaults. Moving `Settings` must keep players' saved MCM settings. How a server owner changes prices without MCM is open question 14.
-2. **No fallback to the main party.** `EstateSimulation.Produce` uses `MobileParty.MainParty` for prices when the owner has no party. Coop removes that party on **both** kinds of server, so this can throw when hosting from the game too.
+1. **Start without MCM.** No type in `AgricultureEstate.dll` may need MCM to load, so `Settings` moved to an optional fifth assembly, `AgricultureEstate.Mcm.dll`, loaded only with MCM. `EstateConfiguration` supplies defaults otherwise. The MCM ID, folder and format are unchanged, so players' saved settings should carry over. How a server owner changes prices without MCM is open question 14.
+2. **No fallback to the main party.** `EstateSimulation.Produce` used `MobileParty.MainParty` for prices when the owner had no party. Coop removes that party on **both** kinds of server. The error was caught and logged, but that estate's production for the hour was lost. Such owners now get the market price without party bonuses.
 3. **Ship the DLLs in `bin\Win64_Shipping_Server`** as well, in the build, the package and its checks.
 4. **Test on the server package** locally, then with a tester.
 
@@ -170,7 +170,7 @@ Merged in PR #41; compiles and unit-tests pass. Tested in-game on 2026-12-21 onl
 9. ~~When a player leaves a clan, do any estates go with them?~~ **Answered 2026-12-10:** yes, as they belong to the player.
 10. What happens to a player's estates when Coop removes the player (`PlayerDeletionHandler`, not yet checked), or when they have no clan to pay? **Proposed:** the estates stay saved and unpaid until the player returns. Returning the land to the village, as in a war seizure, is the alternative. Still open. What the issue #40 build does meanwhile: while Coop can't name the owner's hero, their estates stay saved, keep producing without perks, pay no income (no clan to pay), aren't seized in war, and buy no prisoners.
 11. ~~Also write the host's estate to `"_village_land"` for a few releases?~~ **Confirmed 2026-12-10:** no, only `"_estates_v2"` is written. An older AE version ignores the new key and shows no estates in such a save. If it is then saved and loaded again in a newer version, the newer version reads `"_estates_v2"` and loses what was changed in the older version. To mention in the release notes.
-12. Support Coop's standalone dedicated server, and how? **Proposed 2026-12-23:** yes, with the small changes listed in "Coop's two kinds of server" (issue #46). Supersedes the earlier proposal to declare it unsupported and ask the Coop team first. Open until AE has run there.
+12. Support Coop's standalone dedicated server, and how? **Proposed 2026-12-23:** yes, with the small changes listed in "Coop's two kinds of server" (issue #46). Supersedes the earlier proposal to declare it unsupported and ask the Coop team first. **Implemented 2026-12-23** (version 1.5.1.0); the rest of the in-game tests are in issue #46.
 13. ~~Who owns the `"host"` estates in Coop, if nobody plays the main hero?~~ These are the estates from a single-player save. **Confirmed 2026-12-23:** left as they are for now. They stay with the unplayed main hero and nobody can manage them in Coop; the README says so. Letting a player claim them can come later if players ask for it.
 14. How does a server owner change AE's settings on the standalone server without MCM? Ideas: defaults only at first, a settings file, or MCM's settings core running on the server. Open.
 
@@ -199,4 +199,5 @@ Merged in PR #41; compiles and unit-tests pass. Tested in-game on 2026-12-21 onl
 - **2026-12-23, corrected:** not every session uses that server. Hosting from the game starts the normal `Bannerlord.exe` with the same mods, where AE should load; not tested. The hosting player joins it as a client, so who owns the `"host"` estates is open question 13.
 - **2026-12-23, found:** the hosting player creates a new character like everyone else, and Coop removes the main party on both kinds of server.
 - **2026-12-23, found:** the standalone server package runs .NET 8 and includes Harmony, and AE's references resolve against it except MCM's. Supporting it is much smaller than thought (issue #46); not yet run.
+- **2026-12-23, implemented (issue #46, version 1.5.1.0):** AE starts without MCM, no longer needs the main party for prices, and ships its DLLs for the standalone server. Prices, buying and saving tested on the maintainer's server.
 - **2026-12-23, confirmed:** estates from a single-player save stay with the unplayed main hero in Coop for now.

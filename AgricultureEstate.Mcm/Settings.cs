@@ -1,4 +1,3 @@
-using HarmonyLib;
 using MCM.Abstractions.Attributes.v2;
 using MCM.Abstractions.Base.Global;
 
@@ -7,9 +6,9 @@ namespace AgricultureEstate
     /// <summary>
     /// The mod's MCM settings ("Agriculture Estate" in Mod Options), stored as JSON by MCM.
     /// Each property's attribute holds its in-game label and hint. Read them through
-    /// <see cref="EstateConfiguration"/>, which supplies defaults when MCM is not loaded.
+    /// <c>EstateConfiguration</c>; <see cref="DefaultEstateSettings"/> must have the same defaults.
     /// </summary>
-    public class Settings : AttributeGlobalSettings<Settings>
+    public class Settings : AttributeGlobalSettings<Settings>, IEstateSettings
     {
 
         [SettingPropertyInteger("{=agricultureestate_mcm_dev_buy}Developed Plot Buy Price", 0, 100000, RequireRestart = false, Order = 0)]

@@ -93,7 +93,9 @@ try {
         if ($entry.FullName.EndsWith('.dll', [StringComparison]::OrdinalIgnoreCase)) { $dlls += $entry.FullName }
     }
     $expectedDlls = @('AgricultureEstate', 'AgricultureEstate.Application', 'AgricultureEstate.Domain', 'AgricultureEstate.Coop') |
-        ForEach-Object { "Modules/AgricultureEstate/bin/Win64_Shipping_Client/$_.dll" }
+        ForEach-Object { "Modules/AgricultureEstate/bin/Win64_Shipping_Client/$_.dll"; "Modules/AgricultureEstate/bin/Win64_Shipping_Server/$_.dll" }
+    # The dedicated server has no MCM, so the MCM adapter ships for the client only.
+    $expectedDlls += 'Modules/AgricultureEstate/bin/Win64_Shipping_Client/AgricultureEstate.Mcm.dll'
     if (@(Compare-Object ($dlls | Sort-Object) ($expectedDlls | Sort-Object)).Count -ne 0) { throw 'Unexpected preview assemblies.' }
 } finally { $archive.Dispose() }
 # A late build must not recreate a preview after the PR closes or moves forward.
