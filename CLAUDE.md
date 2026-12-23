@@ -37,7 +37,7 @@ To hand the maintainer a testable build, set the game path and deploy:
 $env:BANNERLORD_GAME_DIR = 'C:\path\to\Mount & Blade II Bannerlord'
 dotnet build AgricultureEstate.sln -c Debug -p:Platform=x64 -p:DeployToGame=true
 ```
-`DeployMod` copies only the mod's DLLs + PDBs (`AgricultureEstate`, `.Application`, `.Domain`, and `AgricultureEstate.Coop` from its own project) into `Modules\AgricultureEstate\bin\Win64_Shipping_Client`. If you changed anything under `AgricultureEstate/_Module/` (XML prefabs, strings, `SubModule.xml`, sprites), say so — those files must be copied to the game's module folder separately. Ask before deploying if `BANNERLORD_GAME_DIR` is unset rather than guessing a path. Bannerlord must be restarted to load a new build. After deploying, list what to check in-game for the change.
+`DeployMod` copies only the mod's DLLs + PDBs (`AgricultureEstate`, `.Application`, `.Domain`, and `AgricultureEstate.Coop` and `AgricultureEstate.Settings` from their own projects) into `Modules\AgricultureEstate\bin\Win64_Shipping_Client`. If you changed anything under `AgricultureEstate/_Module/` (XML prefabs, strings, `SubModule.xml`, sprites), say so — those files must be copied to the game's module folder separately. Ask before deploying if `BANNERLORD_GAME_DIR` is unset rather than guessing a path. Bannerlord must be restarted to load a new build. After deploying, list what to check in-game for the change.
 
 ## Project layout
 
@@ -45,11 +45,12 @@ dotnet build AgricultureEstate.sln -c Debug -p:Platform=x64 -p:DeployToGame=true
 | --- | --- | --- |
 | `AgricultureEstate.Domain` | Pure estate rules: economy, plot availability, projects, `EstateState`. | No |
 | `AgricultureEstate.Application` | Use cases (`EstateManagement`) over ports `IEstateStore`, `IEstateAccount`. | No |
-| `AgricultureEstate` | The mod: bootstrap, campaign behavior, Harmony patches, MCM settings, persistence, Gauntlet UI. Ships `_Module/` assets. | Yes |
+| `AgricultureEstate` | The mod: bootstrap, campaign behavior, Harmony patches, persistence, Gauntlet UI. Ships `_Module/` assets. | Yes |
 | `AgricultureEstate.Coop` | Optional Bannerlord Coop adapter (`ICoopBridge`), loaded by reflection only when Coop is loaded. Compiles against Coop's DLLs (pinned release, downloaded at build). | Yes, and Coop |
+| `AgricultureEstate.Settings` | Optional MCM adapter: the settings page (`Settings`), loaded by reflection only when MCM is loaded. | Yes, and MCM |
 | `AgricultureEstate.Tests` | xUnit tests for Domain/Application; links `SellPrisonersPatch.cs` and `EstatePrisonerTransfer.cs` in with game doubles. | Only via doubles |
 
-`ArchitectureTests` fail the build if Domain/Application reference TaleWorlds, SandBox, StoryMode, MCM, Harmony, or Coop. `AgricultureEstate.dll` must not reference Coop either: everything Coop-specific goes in `AgricultureEstate.Coop`. Put new game-independent logic in Domain/Application and test it there; keep the game project a thin adapter.
+`ArchitectureTests` fail the build if Domain/Application reference TaleWorlds, SandBox, StoryMode, MCM, Harmony, or Coop. `AgricultureEstate.dll` must not reference Coop or MCM either: everything Coop-specific goes in `AgricultureEstate.Coop`, everything MCM-specific in `AgricultureEstate.Settings`. The game refuses a mod DLL with a type it can't load, and Coop's dedicated server has no MCM. Read settings through `EstateConfiguration`; a new setting goes in `IEstateSettings`, `DefaultEstateSettings` and `Settings`. Put new game-independent logic in Domain/Application and test it there; keep the game project a thin adapter.
 
 ## Hard rules
 
@@ -64,7 +65,7 @@ dotnet build AgricultureEstate.sln -c Debug -p:Platform=x64 -p:DeployToGame=true
 ### Game boundary
 - Namespaces in the game project are mostly flat `AgricultureEstate` regardless of folder; `SubModule.xml` points at `AgricultureEstate.SubModule`, so don't move/rename that class.
 - Harmony patches: attribute patches are applied by `harmony.PatchAll()` in `OnSubModuleLoad`; the clan finance postfix is applied manually in `OnAfterGameInitializationFinished` (and unpatched first to avoid duplicates). Patches target private TaleWorlds methods by string name — verify names against the referenced game version.
-- Do not bundle game, Harmony, MCM, or Coop DLLs; only the mod's four assemblies ship.
+- Do not bundle game, Harmony, MCM, or Coop DLLs; only the mod's five assemblies ship (all but `AgricultureEstate.Settings` also in `bin/Win64_Shipping_Server` for Coop's dedicated server).
 
 ### Bannerlord Coop
 - In a Coop session the host owns every estate and runs every change (gold, rosters, hearths only change on the host). Guests send `EstateRequest`s and show the copies the host sends back (`EstateNetwork`). Any new estate action must go through `EstateActions` so it works for guests too.

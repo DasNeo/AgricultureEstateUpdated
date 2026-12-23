@@ -226,7 +226,7 @@ namespace AgricultureEstate
         /// <summary>Returns each prisoner's daily escape chance, in percent, with the owner's Mounted Patrols perk.</summary>
         public float SlaveDeclineRate() => EstateEconomy.CalculateDecline(
             PatrolLevel, EstatePlayers.HeroOf(OwnerId)?.GetPerkValue(DefaultPerks.Riding.MountedPatrols) ?? false,
-            Settings.Instance?.SlaveDeclineModifier ?? 1f);
+            EstateConfiguration.SlaveDeclineModifier);
 
         /// <summary>This estate as the host sends it to its Coop guest owner.</summary>
         internal OwnerEstateSnapshot ToSnapshot(string settlementId) => new OwnerEstateSnapshot

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>1.5.0.0</Version>
+    <Version>1.5.1.0</Version>
     <TargetFramework>net48</TargetFramework>
     <Platforms>x64</Platforms>
     <ModuleId>$(MSBuildProjectName)</ModuleId>
@@ -22,7 +22,6 @@
       <HintPath>%(Identity)</HintPath>
       <Private>false</Private>
     </Reference>
-    <PackageReference Include="Bannerlord.MCM" Version="5.11.3" />
     <PackageReference Include="Bannerlord.ReferenceAssemblies" Version="$(BannerlordVersion)" PrivateAssets="all" IncludeAssets="compile;build;buildtransitive" Condition="'$(BannerlordVersion)' != ''" />
     <PackageReference Include="Lib.Harmony" Version="2.3.5" />
     <PackageReference Include="Nullable" Version="1.3.0" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />

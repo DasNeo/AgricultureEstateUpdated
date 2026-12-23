@@ -21,6 +21,12 @@ namespace AgricultureEstate
         /// <summary>True when this game joined someone else's Coop session.</summary>
         public static bool IsGuest => IsActive && !IsHost();
 
+        /// <summary>
+        /// True on the server of a Coop session. Nobody plays there: the hosting player joins as a guest too,
+        /// and Coop removes the main party.
+        /// </summary>
+        public static bool IsServer => IsActive && IsHost();
+
         public static bool IsActive
         {
             get

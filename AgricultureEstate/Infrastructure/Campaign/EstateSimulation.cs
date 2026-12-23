@@ -68,7 +68,7 @@ namespace AgricultureEstate
         /// </summary>
         private void RemoveInHostileTick()
         {
-            if (!Settings.Instance?.DestroyPlotsOnWar ?? false)
+            if (!EstateConfiguration.DestroyPlotsOnWar)
                 return;
             
             foreach (OwnerEstate land in Estates)
@@ -191,7 +191,7 @@ namespace AgricultureEstate
         /// <summary>Rolls each prisoner's escape chance once and removes those who escape.</summary>
         private void SlaveDecline(OwnerEstate land)
         {
-            if (Settings.Instance?.SlaveDeclineModifier == 0)
+            if (EstateConfiguration.SlaveDeclineModifier == 0)
                 return;
             float declineRate = land.SlaveDeclineRate();
             foreach (TroopRosterElement troopRosterElement in land.Prisoners.GetTroopRoster())
@@ -252,7 +252,7 @@ namespace AgricultureEstate
         /// <param name="item">The good to produce.</param>
         /// <param name="productionChance">Chance per prisoner, out of 10000 divided by the production scale setting.</param>
         /// <param name="land">The estate producing.</param>
-        /// <param name="ownerParty">The owner's party; null if unknown, which falls back to the main party's prices and gives no experience.</param>
+        /// <param name="ownerParty">The owner's party; null if they have none, which gives the market price without party bonuses and no experience.</param>
         private void Produce(int slaves, ItemObject item, float productionChance, OwnerEstate land, MobileParty? ownerParty)
         {
             int stored = EstateOutput.CountStored(land);
@@ -262,8 +262,7 @@ namespace AgricultureEstate
             {
                 if (productionChance > rng.Next((int)(10000.0 / EstateConfiguration.SlaveProductionScale)))
                 {
-                    MobileParty priceParty = ownerParty ?? MobileParty.MainParty;
-                    int price = land.Village?.MarketData.GetPrice(item, priceParty, true, priceParty.Party) ?? 0;
+                    int price = land.Village?.MarketData.GetPrice(item, ownerParty, true, ownerParty?.Party) ?? 0;
                     if (land.SellToMarket)
                     {
                         land.Village?.Settlement.ItemRoster.AddToCounts(item, 1);

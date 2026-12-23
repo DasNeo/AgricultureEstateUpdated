@@ -1,3 +1,6 @@
+using System;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.GameComponents;
@@ -12,7 +15,10 @@ namespace AgricultureEstate
     /// </summary>
     public class SubModule : MBSubModuleBase
     {
-        private readonly Harmony harmony = new Harmony("AgricultureEstate");
+        // Created on first use: Harmony may not be loadable yet when the game creates this object.
+        private Harmony? _harmony;
+        private Harmony harmony => _harmony ??= new Harmony("AgricultureEstate");
+        private bool _patched;
 
         /// <summary>
         /// Reads the Bannerlord Coop role and connects to Coop if it is loaded (<see cref="CoopIntegration"/>),
@@ -44,11 +50,37 @@ namespace AgricultureEstate
                 postfix: new HarmonyMethod(typeof(ClanFiancePatch), "Postfix"));
         }
 
-        /// <summary>Applies every <c>[HarmonyPatch]</c> class in this assembly.</summary>
+        /// <summary>
+        /// Connects to MCM if it is loaded and applies the patches. On Coop's dedicated server Harmony isn't
+        /// available yet: Coop's server module loads last and only then lets other mods find its copy. The
+        /// patches then wait for <see cref="OnBeforeInitialModuleScreenSetAsRoot"/>.
+        /// </summary>
         protected override void OnSubModuleLoad()
         {
             base.OnSubModuleLoad();
+            McmIntegration.Load();
+            if (AppDomain.CurrentDomain.GetAssemblies().Any(assembly => assembly.GetName().Name == "0Harmony"))
+                ApplyPatches();
+        }
+
+        /// <summary>Applies the patches if Harmony wasn't loaded in <see cref="OnSubModuleLoad"/>. Every mod has loaded by now.</summary>
+        protected override void OnBeforeInitialModuleScreenSetAsRoot()
+        {
+            base.OnBeforeInitialModuleScreenSetAsRoot();
+            if (!_patched)
+                ApplyPatches();
+        }
+
+        /// <summary>
+        /// Applies every <c>[HarmonyPatch]</c> class in this assembly. Not inlined, so that the callers run
+        /// without Harmony.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ApplyPatches()
+        {
             harmony.PatchAll(typeof(SubModule).Assembly);
+            _patched = true;
+            TaleWorlds.Library.Debug.Print("[AgricultureEstate] Harmony patches applied.");
         }
     }
 }
