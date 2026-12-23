@@ -78,7 +78,7 @@ namespace AgricultureEstate
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void ApplyPatches()
         {
-            harmony.PatchAll();
+            harmony.PatchAll(typeof(SubModule).Assembly);
             _patched = true;
             TaleWorlds.Library.Debug.Print("[AgricultureEstate] Harmony patches applied.");
         }
