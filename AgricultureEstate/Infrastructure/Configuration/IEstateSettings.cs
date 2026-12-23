@@ -1,6 +1,6 @@
 namespace AgricultureEstate
 {
-    /// <summary>The mod's settings. In the game they come from MCM (<c>AgricultureEstate.Settings.dll</c>).</summary>
+    /// <summary>The mod's settings. They come from MCM (<c>AgricultureEstate.Settings.dll</c>) or, without it, <c>settings.xml</c>.</summary>
     public interface IEstateSettings
     {
         int PlotBuyPrice { get; }
@@ -27,7 +27,7 @@ namespace AgricultureEstate
         IEstateSettings? Current { get; }
     }
 
-    /// <summary>The defaults, used without MCM, for example on Coop's dedicated server.</summary>
+    /// <summary>The defaults. <c>settings.xml</c> ships with the same values.</summary>
     public sealed class DefaultEstateSettings : IEstateSettings
     {
         public int PlotBuyPrice => 800;
