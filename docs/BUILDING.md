@@ -57,7 +57,17 @@ For each game version you want to mirror:
 
    `category` defaults to `main`. Set `update_mod_version` to `true` for one file only, usually the newest stable game version, because the mod page has a single version field.
 
-After each successful preview publication, **3. Publish version PR preview** looks up the game version in the mapping. Unmapped versions are skipped without asking for approval. For mapped versions, the `nexus` job waits for approval. A newer build of the same file replaces an approval that is still waiting. After approval, the job checks that the PR is still open, that the preview still points at the approved commit, and that the ZIP matches its checksum. If anything has changed, it skips the upload, because the newer build requests its own approval. It then uploads the ZIP as a new version of the mapped file and archives the previous version. The Nexus version is `<game version>.<build>`, for example `1.5.7.32` or `1.5.5.33-beta`. `<build>` is the run number of **3. Publish version PR preview** (including its daily cleanup runs), so it only ever increases, though not in steps of one. The ZIP is named `AgricultureEstate-<Nexus version>.zip` and the display name is `Agriculture Estate Updated <Nexus version>`. The mod `<Version>` from the csproj appears in the file description.
+   **Coop previews** (version PRs whose branch ends in `-coop`) use a separate `coop_files` list with the same format, and never the `files` list, so they can't replace a normal version. While it is empty, they aren't uploaded and don't ask for approval. To start uploading them, upload the Coop ZIP by hand once as a new Nexus file and add its ID there:
+
+   ```json
+   "coop_files": {
+     "1.5.7": { "file_id": 12347, "category": "optional" }
+   }
+   ```
+
+   The next refresh of that PR then asks for approval.
+
+After each successful preview publication, **3. Publish version PR preview** looks up the game version in the mapping. Unmapped versions are skipped without asking for approval. For mapped versions, the `nexus` job waits for approval. A newer build of the same file replaces an approval that is still waiting. After approval, the job checks that the PR is still open, that the preview still points at the approved commit, and that the ZIP matches its checksum. If anything has changed, it skips the upload, because the newer build requests its own approval. It then uploads the ZIP as a new version of the mapped file and archives the previous version. The Nexus version is `<game version>.<build>`, for example `1.5.7.32` or `1.5.5.33-beta`. `<build>` is the run number of **3. Publish version PR preview** (including its daily cleanup runs), so it only ever increases, though not in steps of one. The ZIP is named `AgricultureEstate-<Nexus version>.zip` and the display name is `Agriculture Estate Updated <Nexus version>`. Coop previews are named `AgricultureEstate-Coop-<Nexus version>.zip` and `Agriculture Estate Updated Coop preview <Nexus version>`. The mod `<Version>` from the csproj appears in the file description.
 
 The upload runs the default branch's scripts. Only the approved job sees the API key, and it has read-only repository access. Removing a closed version PR's GitHub preview leaves its Nexus file: archive that file on Nexus Mods by hand, and remove its mapping entry.
 

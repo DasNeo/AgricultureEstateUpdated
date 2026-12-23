@@ -27,22 +27,27 @@ try {
     $env:GITHUB_STEP_SUMMARY = $null
 
     # --- Resolve-NexusTarget ---
+    $branch = 'codex/bannerlord-test'
     $config = New-Config '{"files":{"1.3.15":{"file_id":111,"update_mod_version":true},"1.5.4-beta":{"file_id":222,"category":"optional"},"1.2.12.99":{"file_id":333}}}'
-    $stable = & $resolver -ConfigPath $config -Package '1.3.15.123456'
+    $stable = & $resolver -ConfigPath $config -Package '1.3.15.123456' -HeadRef $branch
     Assert-True ($stable.file_id -eq 111 -and $stable.category -eq 'main' -and $stable.update_mod_version -eq 'true' -and $stable.game_version -eq '1.3.15') 'Stable game version should map by x.y.z with defaults.'
-    $beta = & $resolver -ConfigPath $config -Package '1.5.4.123627-beta'
+    $beta = & $resolver -ConfigPath $config -Package '1.5.4.123627-beta' -HeadRef $branch
     Assert-True ($beta.file_id -eq 222 -and $beta.category -eq 'optional' -and $beta.update_mod_version -eq 'false') 'Beta game version should map separately.'
-    $stableOfBeta = & $resolver -ConfigPath $config -Package '1.5.4.123627'
+    $stableOfBeta = & $resolver -ConfigPath $config -Package '1.5.4.123627' -HeadRef $branch
     Assert-True ($null -eq $stableOfBeta.file_id) 'A stable package must not use the beta mapping.'
-    $exact = & $resolver -ConfigPath $config -Package '1.2.12.99'
+    $exact = & $resolver -ConfigPath $config -Package '1.2.12.99' -HeadRef $branch
     Assert-True ($exact.file_id -eq 333) 'An exact package key should map.'
-    $unmapped = & $resolver -ConfigPath (New-Config '{"files":{}}') -Package '1.4.8.119303'
+    $unmapped = & $resolver -ConfigPath (New-Config '{"files":{}}') -Package '1.4.8.119303' -HeadRef $branch
     Assert-True ($null -eq $unmapped.file_id -and $unmapped.game_version -eq '1.4.8') 'Unmapped versions should resolve to no file.'
-    Assert-Throws { & $resolver -ConfigPath $config -Package '1.3.15' } 'Malformed packages should be rejected.'
-    Assert-Throws { & $resolver -ConfigPath (New-Config '{"files":{"1.3.15":{"file_id":0}}}') -Package '1.3.15.1' } 'Invalid file IDs should be rejected.'
-    Assert-Throws { & $resolver -ConfigPath (New-Config '{"files":{"1.3.15":{"file_id":1,"category":"main; x"}}}') -Package '1.3.15.1' } 'Invalid categories should be rejected.'
-    Assert-Throws { & $resolver -ConfigPath (New-Config '{"files":{"1.3.15":{"file_id":1,"update_mod_version":"yes"}}}') -Package '1.3.15.1' } 'Non-boolean update_mod_version should be rejected.'
-    Assert-True ($null -eq (& $resolver -ConfigPath (Join-Path $root '.github/nexus-files.json') -Package '1.0.0.1').file_id) 'The committed mapping should parse.'
+    Assert-Throws { & $resolver -ConfigPath $config -Package '1.3.15' -HeadRef $branch } 'Malformed packages should be rejected.'
+    Assert-Throws { & $resolver -ConfigPath (New-Config '{"files":{"1.3.15":{"file_id":0}}}') -Package '1.3.15.1' -HeadRef $branch } 'Invalid file IDs should be rejected.'
+    Assert-Throws { & $resolver -ConfigPath (New-Config '{"files":{"1.3.15":{"file_id":1,"category":"main; x"}}}') -Package '1.3.15.1' -HeadRef $branch } 'Invalid categories should be rejected.'
+    Assert-Throws { & $resolver -ConfigPath (New-Config '{"files":{"1.3.15":{"file_id":1,"update_mod_version":"yes"}}}') -Package '1.3.15.1' -HeadRef $branch } 'Non-boolean update_mod_version should be rejected.'
+    $coopConfig = New-Config '{"files":{"1.5.7":{"file_id":111}},"coop_files":{"1.5.7":{"file_id":444}}}'
+    Assert-True ((& $resolver -ConfigPath $coopConfig -Package '1.5.7.1' -HeadRef 'codex/bannerlord-1.5.7.1-coop').file_id -eq 444) 'A Coop preview should use its own file.'
+    Assert-True ((& $resolver -ConfigPath $coopConfig -Package '1.5.7.1' -HeadRef 'codex/bannerlord-1.5.7.1-9-1').file_id -eq 111) 'A normal version should not use the Coop file.'
+    Assert-True ($null -eq (& $resolver -ConfigPath $config -Package '1.3.15.1' -HeadRef 'codex/bannerlord-1.3.15.1-coop').file_id) 'An unmapped Coop preview must not use the normal file.'
+    Assert-True ($null -eq (& $resolver -ConfigPath (Join-Path $root '.github/nexus-files.json') -Package '1.0.0.1' -HeadRef $branch).file_id) 'The committed mapping should parse.'
 
     # --- Get-NexusUpload ---
     $env:GH_REPO = 'owner/mod'
@@ -53,7 +58,7 @@ try {
     [IO.File]::WriteAllBytes((Join-Path $assets $zipName), [byte[]](1, 2, 3))
     $hash = (Get-FileHash (Join-Path $assets $zipName) -Algorithm SHA256).Hash.ToLowerInvariant()
     $global:NexusTestGame = '1.3.15'
-    $global:NexusTestState = @{ State = 'open'; Head = $source; TagSha = $source; Release = $true; Version = '1.4.7.2'; Checksum = "$hash  $zipName" }
+    $global:NexusTestState = @{ State = 'open'; Head = $source; TagSha = $source; Release = $true; Version = '1.4.7.2'; Ref = 'codex/bannerlord-test'; Checksum = "$hash  $zipName" }
 
     function gh {
         $call = @($args)
@@ -66,7 +71,7 @@ try {
             return
         }
         switch -Regex ($call[1]) {
-            '/pulls/18$' { return (@{ state = $state.State; head = @{ sha = $state.Head; ref = 'codex/bannerlord-test'; repo = @{ full_name = 'owner/mod' } } } | ConvertTo-Json -Depth 4) }
+            '/pulls/18$' { return (@{ state = $state.State; head = @{ sha = $state.Head; ref = $state.Ref; repo = @{ full_name = 'owner/mod' } } } | ConvertTo-Json -Depth 4) }
             '/releases/tags/pr-18-preview$' {
                 if ($state.Release) { return '{"prerelease":true,"draft":false}' }
                 $global:LASTEXITCODE = 1; return 'HTTP 404'
@@ -101,6 +106,11 @@ try {
     $beta = Invoke-Stager
     Assert-True ($beta.version -eq '1.5.5.42-beta' -and $beta.display_name -eq 'Agriculture Estate Updated 1.5.5.42-beta') 'Beta game versions should keep the beta suffix.'
     $global:NexusTestGame = '1.3.15'
+
+    $global:NexusTestState.Ref = 'codex/bannerlord-1.3.15-coop'
+    $coop = Invoke-Stager
+    Assert-True ($coop.file -like '*AgricultureEstate-Coop-1.3.15.42.zip' -and $coop.display_name -match 'Coop' -and $coop.description -match '^Coop preview' -and $coop.description.Length -le 255) 'Coop uploads should be named as such.'
+    $global:NexusTestState.Ref = 'codex/bannerlord-test'
 
     $global:NexusTestState.State = 'closed'
     Assert-True ((Invoke-Stager).Count -eq 0) 'A closed PR should not be uploaded.'
