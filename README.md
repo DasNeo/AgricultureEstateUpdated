@@ -14,17 +14,44 @@ Buy land in Bannerlord villages and build an estate that earns rent or produces 
 
 ### Bannerlord Coop
 
-AgricultureEstate runs alongside the **Bannerlord Coop** mod, which is optional. In a Coop session **every player owns and runs their own estates**, all saved in the host's campaign. Every player needs the same AgricultureEstate version installed, including `AgricultureEstate.Coop.dll`, because Coop requires matching mod lists and the estate messages between players must match. Use the same version, 1.5.1.0 or later, on every machine: earlier builds all report 1.4.7.2 whether or not they support Coop, so Coop can't catch a mismatch. If the host's build has no Coop support, a guest sees "The host isn't answering estate requests" instead of prices.
+AgricultureEstate runs alongside the **Bannerlord Coop** mod, which is optional. In a Coop session **every player owns and runs their own estates**, all saved in the server's campaign. Coop always runs the campaign on a server that nobody plays on: even the player who hosts joins it like everyone else.
 
-- **Who owns what.** Every player, including the one who hosts, keeps their estates under their Coop player ID (their Steam ID on Steam): they get them back when they reconnect, and keep them when they join or leave a clan. Estate income goes to each player's current clan.
+Use the same AgricultureEstate version, 1.5.1.0 or later, for every player and the server. Builds before 1.5.0.0 all report 1.4.7.2 whether or not they support Coop, so Coop can't catch a mismatch between them. If AgricultureEstate isn't running on the server or has no Coop support there, players see "The host isn't answering estate requests" instead of prices.
+
+- **Who owns what.** Every player keeps their estates under their Coop player ID (their Steam ID on Steam): they get them back when they reconnect, and keep them when they join or leave a clan. Estate income goes to each player's current clan.
 - **Estates from a single-player save.** They stay with that save's main character. In Coop everyone, including the hosting player, creates a new character, so nobody can manage those estates there for now.
-- **Hosting.** Host from inside the game (**Host Co-op Sandbox**). Coop's standalone dedicated server works too, but support is new. Copy AgricultureEstate and the other community mods you play with (Harmony, ButterLib, UIExtenderEx, MCM) into the server's `engine/Modules` and enable them on the server manager's Mods page, because Coop requires the same mods on both sides. MCM doesn't run on the server, so it uses the default prices and settings.
-- **Shared villages.** Plots for sale are shared by everyone, first come, first served. Every owner benefits from **Increase Patrols**, and everyone's patrol projects count toward the village limit of 8. The host sends shared changes to owners and anyone viewing that village's Land Management.
-- **The host decides.** Gold, prisoners and goods change on the host. Guests see the host's plot and project prices. If a price changes before a transaction reaches the host, the player gets the updated price and can try again. If prisoners change while the party screen is open, reopen the screen before submitting the transfer again.
-- **Stockpile and ledger for joined players.** Click **Stockpile** to choose which stacks to withdraw, or Shift-click to take everything. The open ledger refreshes when the host sends updated estates. Estate notices reach you while you are connected.
-- This preview targets Bannerlord **1.4.8.119303** and Bannerlord Coop **v0.1.7**. The host and guests need the same AgricultureEstate preview. Live multiplayer gameplay still needs testing.
+- **Hosting.** There are two ways to host: from inside the game (**Host Co-op Sandbox**), or with Coop's standalone dedicated server (see [Dedicated server setup](#dedicated-server-setup)). Support for both is new. So far only the dedicated server has been tested, with one player.
+- **Shared villages.** Plots for sale are shared by everyone, first come, first served. Every owner benefits from **Increase Patrols**, and everyone's patrol projects count toward the village limit of 8. The server sends shared changes to owners and anyone viewing that village's Land Management.
+- **The server decides.** Gold, prisoners and goods change on the server, and everyone sees the server's plot and project prices, not those from their own mod settings. If a price changes before a transaction reaches the server, you get the updated price and can try again. If prisoners change while the party screen is open, reopen the screen before submitting the transfer again.
+- **Stockpile and ledger.** Click **Stockpile** to choose which stacks to withdraw, or Shift-click to take everything. The open ledger refreshes when the server sends updated estates. Estate notices reach you while you are connected.
+- **Coop version.** AgricultureEstate is built against Bannerlord Coop **v0.1.9**. With a Coop version that changed its interfaces, **Land Management** can be greyed out with a note, and estates don't work in Coop until AgricultureEstate is updated. The game log (`rgl_log`) has details.
 
 Keep a backup of your campaign save before updating the mod or changing your mod list. Check the release notes for compatibility information.
+
+### Dedicated server setup
+
+These steps are for Coop's standalone dedicated server. You don't need them if you host from inside the game. Tested with Bannerlord 1.5.7 and Bannerlord Coop v0.1.9.
+
+1. Install AgricultureEstate and its dependencies in the game on every player's PC, as described under [Installation](#installation).
+2. Stop the server. If `engine/Modules` in the server's folder already has an `AgricultureEstate` folder, keep a copy of its `settings.xml` if you changed it, then delete the folder.
+3. Copy these folders from the game's `Modules` folder to the server's `engine/Modules`:
+   - `Bannerlord.Harmony`
+   - `Bannerlord.ButterLib`
+   - `Bannerlord.UIExtenderEx`
+   - `Bannerlord.MBOptionScreen` (MCM)
+   - `AgricultureEstate`
+   - any other community mods the players have enabled
+4. Enable all of them on the server manager's **Mods** page, with Harmony before AgricultureEstate. The server and every player need the same community mods in the same versions, or Coop refuses the connection.
+5. Start the server and join. Open **Land Management** in a village: if you see plot prices, it works.
+
+Good to know:
+
+- **Settings.** MCM doesn't run on the server. Change prices and other settings in `engine/Modules/AgricultureEstate/settings.xml` instead, then restart the server. The file has the default values and the allowed ranges. If a value is missing or invalid, the server uses its default and says so in the log. This needs version 1.5.2.0 or later.
+- **"Broken" badge.** The server manager may show AgricultureEstate as broken. That rating comes from a community list and can be about older versions.
+- **Messages in the server log.** `Cannot load: 0Harmony.dll` and `Cannot find` messages for Harmony, ButterLib, UIExtenderEx and MCM are expected, because these mods have no server files. AgricultureEstate is running when the log shows `[AgricultureEstate] Harmony patches applied.` and `[AgricultureEstate] Coop adapter loaded.`
+- **"The host isn't answering estate requests".** AgricultureEstate isn't running on the server. Check that it is enabled there, is version 1.5.1.0 or later, and has a `bin/Win64_Shipping_Server` folder.
+
+When you report a server problem, include the server log from `Documents/Mount and Blade II Bannerlord/CoopData/DedicatedServer/logs`. It can contain your Windows user name, so check it before posting it publicly.
 
 ## Getting started
 

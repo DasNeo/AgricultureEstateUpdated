@@ -1,14 +1,37 @@
-<?xml version="1.0"?>
-<Settings xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
-
-	<!-- prices -->
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Only used when MCM isn't loaded, as on Bannerlord Coop's dedicated server.
+  With MCM, change the settings in the game under Mod Options instead.
+  Restart the server after changing this file. Updating the mod replaces it, so keep a copy.
+-->
+<Settings>
+	<!-- Prices in gold, 0 to 100000 -->
 	<PlotBuyPrice>800</PlotBuyPrice>
-	<PlotSellPrice>500</PlotSellPrice>
-	<UndevelopedPlotBuyPrice>200</UndevelopedPlotBuyPrice>
-	<UndevelopedPlotSellPrice>125</UndevelopedPlotSellPrice>
-	<ProjectCost>2000</ProjectCost>
+	<PlotSellPrice>200</PlotSellPrice>
+	<UndevelopedPlotBuyPrice>400</UndevelopedPlotBuyPrice>
+	<UndevelopedPlotSellPrice>200</UndevelopedPlotSellPrice>
 
-	<!-- scaling 1.00 is default -->
-	<LandRentScale>1.00</LandRentScale>
-	<SlaveProductionScale>1.00</SlaveProductionScale>
+	<!-- Project cost in gold (0 to 500000) and duration in days (1 to 100) -->
+	<ProjectCost>20000</ProjectCost>
+	<ProjectTime>10</ProjectTime>
+
+	<!-- Multipliers for rent and production, 0 to 20 -->
+	<LandRentScale>1.0</LandRentScale>
+	<SlaveProductionScale>1.0</SlaveProductionScale>
+
+	<!-- Multiplier for prisoner decline, 0 to 2; 0 turns it off -->
+	<SlaveDeclineModifier>1.0</SlaveDeclineModifier>
+
+	<!-- Lose plots when at war with the owning faction: true or false -->
+	<DestroyPlotsOnWar>true</DestroyPlotsOnWar>
+
+	<!-- Allow non-bandit prisoners without the Forced Labor perk: true or false -->
+	<AllowAllPrisonersAsSlaves>false</AllowAllPrisonersAsSlaves>
+
+	<!-- Plots per village, 0 to 1000 -->
+	<InitialAvailablePlots>10</InitialAvailablePlots>
+	<InitialAvailableUndevelopedPlots>20</InitialAvailableUndevelopedPlots>
+
+	<!-- Estate village growth, affects every village: true or false -->
+	<EnableVillageGrowth>true</EnableVillageGrowth>
 </Settings>
