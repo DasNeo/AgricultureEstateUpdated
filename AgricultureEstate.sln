@@ -13,7 +13,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgricultureEstate.Tests", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgricultureEstate.Coop", "AgricultureEstate.Coop\AgricultureEstate.Coop.csproj", "{AB3311AB-4A45-48FC-A00D-409EEB94BB32}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgricultureEstate.Mcm", "AgricultureEstate.Mcm\AgricultureEstate.Mcm.csproj", "{6E0B7C52-3D41-4F0E-9A6B-2C8E5B1D7F34}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AgricultureEstate.Settings", "AgricultureEstate.Settings\AgricultureEstate.Settings.csproj", "{6E0B7C52-3D41-4F0E-9A6B-2C8E5B1D7F34}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

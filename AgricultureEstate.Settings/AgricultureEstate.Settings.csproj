@@ -21,7 +21,7 @@
   <Target Name="DeployMod" AfterTargets="Build" Condition="'$(DeployToGame)' == 'true'">
     <Error Condition="'$(GameModuleBinDir)' == ''" Text="Deployment requires GameFolder (or BANNERLORD_GAME_DIR), or an explicit GameModuleBinDir." />
     <ItemGroup>
-      <McmAdapterArtifacts Include="$(TargetDir)AgricultureEstate.Mcm.dll;$(TargetDir)AgricultureEstate.Mcm.pdb" />
+      <McmAdapterArtifacts Include="$(TargetDir)AgricultureEstate.Settings.dll;$(TargetDir)AgricultureEstate.Settings.pdb" />
     </ItemGroup>
     <Error Condition="!Exists('%(McmAdapterArtifacts.Identity)')" Text="Missing mod artifact: %(McmAdapterArtifacts.Identity). Build with debug symbols enabled before deployment." />
     <MakeDir Directories="$(GameModuleBinDir)" />

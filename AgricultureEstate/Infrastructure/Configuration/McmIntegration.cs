@@ -6,13 +6,13 @@ using TaleWorlds.Library;
 namespace AgricultureEstate
 {
     /// <summary>
-    /// Loads the optional <c>AgricultureEstate.Mcm.dll</c> beside this assembly when MCM is loaded. It holds
+    /// Loads the optional <c>AgricultureEstate.Settings.dll</c> beside this assembly when MCM is loaded. It holds
     /// the settings page, which MCM finds when it scans the loaded assemblies before the main menu.
     /// Without MCM the default settings apply.
     /// </summary>
     internal static class McmIntegration
     {
-        private const string AdapterFile = "AgricultureEstate.Mcm.dll";
+        private const string AdapterFile = "AgricultureEstate.Settings.dll";
         private const string AdapterType = "AgricultureEstate.McmSettingsSource";
 
         /// <summary>Connects to MCM. Call from <c>OnSubModuleLoad</c>, when every mod's DLL is loaded.</summary>

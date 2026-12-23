@@ -72,7 +72,7 @@ try {
         Set-Content (Join-Path $bin "$name.dll") 'test fixture'
         Set-Content (Join-Path $serverBin "$name.dll") 'test fixture'
     }
-    Set-Content (Join-Path $bin 'AgricultureEstate.Mcm.dll') 'test fixture'
+    Set-Content (Join-Path $bin 'AgricultureEstate.Settings.dll') 'test fixture'
     $zip = Join-Path $fixture 'AgricultureEstate-pr-18-preview.zip'
     [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $fixture package), $zip)
     $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()

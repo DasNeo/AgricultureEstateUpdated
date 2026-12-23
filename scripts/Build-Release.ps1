@@ -29,15 +29,15 @@ try {
     # Coop's dedicated server loads mods from this folder only. It has no MCM, so the MCM adapter stays out.
     $serverBin = Join-Path $module 'bin/Win64_Shipping_Server'
     New-Item -ItemType Directory -Force $bin, $serverBin | Out-Null
-    foreach ($assembly in 'AgricultureEstate', 'AgricultureEstate.Application', 'AgricultureEstate.Domain', 'AgricultureEstate.Coop', 'AgricultureEstate.Mcm') {
+    foreach ($assembly in 'AgricultureEstate', 'AgricultureEstate.Application', 'AgricultureEstate.Domain', 'AgricultureEstate.Coop', 'AgricultureEstate.Settings') {
         $built = @(Get-ChildItem "${assembly}/bin" -Filter "$assembly.dll" -Recurse | Where-Object { $_.FullName -match '[\\/]Release[\\/]net48[\\/]' })
         if ($built.Count -ne 1) { throw "Expected exactly one Release/net48 output for $assembly, found $($built.Count)." }
-        $targets = if ($assembly -eq 'AgricultureEstate.Mcm') { @($bin) } else { @($bin, $serverBin) }
+        $targets = if ($assembly -eq 'AgricultureEstate.Settings') { @($bin) } else { @($bin, $serverBin) }
         foreach ($target in $targets) { Copy-Item $built[0].FullName $target }
         $symbols = [IO.Path]::ChangeExtension($built[0].FullName, '.pdb')
         if (Test-Path $symbols) { foreach ($target in $targets) { Copy-Item $symbols $target } }
     }
-    # Only our five assemblies are distributed (AgricultureEstate.Coop loads only with Coop, .Mcm only with MCM).
+    # Only our five assemblies are distributed (AgricultureEstate.Coop loads only with Coop, .Settings only with MCM).
     # The game and Coop supply their own DLLs;
     # users install Harmony and MCM as separate mods.
     Copy-Item LICENSE $module

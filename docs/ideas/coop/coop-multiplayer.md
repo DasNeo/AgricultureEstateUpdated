@@ -91,7 +91,7 @@ Matching references don't prove that AE runs there. **Checked 2026-12-23 with ve
 
 **What AE needs to run on the standalone server (1–3 implemented 2026-12-23, version 1.5.1.0; 4 open):**
 
-1. **Start without MCM.** No type in `AgricultureEstate.dll` may need MCM to load, so `Settings` moved to an optional fifth assembly, `AgricultureEstate.Mcm.dll`, loaded only with MCM. `EstateConfiguration` supplies defaults otherwise. The MCM ID, folder and format are unchanged, so players' saved settings should carry over. How a server owner changes prices without MCM is open question 14.
+1. **Start without MCM.** No type in `AgricultureEstate.dll` may need MCM to load, so `Settings` moved to an optional fifth assembly, `AgricultureEstate.Settings.dll`, loaded only with MCM. `EstateConfiguration` supplies defaults otherwise. The MCM ID, folder and format are unchanged, so players' saved settings should carry over. How a server owner changes prices without MCM is open question 14.
 2. **No fallback to the main party.** `EstateSimulation.Produce` used `MobileParty.MainParty` for prices when the owner had no party. Coop removes that party on **both** kinds of server. The error was caught and logged, but that estate's production for the hour was lost. Such owners now get the market price without party bonuses.
 3. **Ship the DLLs in `bin\Win64_Shipping_Server`** as well, in the build, the package and its checks.
 4. **Test on the server package** locally, then with a tester.

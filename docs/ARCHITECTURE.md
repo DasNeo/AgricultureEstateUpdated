@@ -53,7 +53,7 @@ Folders are organizational only; most types live in the flat `AgricultureEstate`
 - `Persistence/OwnerEstateStore` — `IEstateStore` mapping an `OwnerEstate` and its village's shared state ⇄ `EstateState`.
 - `Persistence/SaveDefiner` — registers saveable types (base ID `1436500002`).
 - `BannerlordEstateAccount` — `IEstateAccount` over the estate owner's hero's gold.
-- `Configuration/EstateConfiguration`: static read-through accessor for the settings (`IEstateSettings`), with `DefaultEstateSettings` when MCM isn't loaded. The MCM page itself, `Settings`, is in the optional `AgricultureEstate.Mcm.dll`, which `McmIntegration` loads in `OnSubModuleLoad` if MCM is loaded. MCM finds it when it scans the loaded assemblies before the main menu. `OptionalAssembly` loads both optional adapters.
+- `Configuration/EstateConfiguration`: static read-through accessor for the settings (`IEstateSettings`), with `DefaultEstateSettings` when MCM isn't loaded. The MCM page itself, `Settings`, is in the optional `AgricultureEstate.Settings.dll`, which `McmIntegration` loads in `OnSubModuleLoad` if MCM is loaded. MCM finds it when it scans the loaded assemblies before the main menu. `OptionalAssembly` loads both optional adapters.
 
 ### Harmony patches (`Infrastructure/Patches`)
 | Patch | Target | Purpose |

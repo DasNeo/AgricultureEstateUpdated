@@ -1,6 +1,6 @@
 namespace AgricultureEstate
 {
-    /// <summary>The mod's settings. In the game they come from MCM (<c>AgricultureEstate.Mcm.dll</c>).</summary>
+    /// <summary>The mod's settings. In the game they come from MCM (<c>AgricultureEstate.Settings.dll</c>).</summary>
     public interface IEstateSettings
     {
         int PlotBuyPrice { get; }
