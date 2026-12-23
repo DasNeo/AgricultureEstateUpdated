@@ -195,6 +195,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       file_id: ${{ steps.target.outputs.file_id }}
       category: ${{ steps.target.outputs.category }}
@@ -209,8 +210,14 @@ jobs:
         id: target
         shell: pwsh
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.identify.outputs.number }}
           PACKAGE: ${{ needs.manage.outputs.package }}
-        run: ./scripts/Resolve-NexusTarget.ps1 -ConfigPath .github/nexus-files.json -Package $env:PACKAGE
+        run: |
+          $headRef = gh api "repos/$env:GH_REPO/pulls/$env:PR_NUMBER" --jq .head.ref
+          if ($LASTEXITCODE -ne 0 -or -not $headRef) { throw "Could not read the branch of PR #$env:PR_NUMBER." }
+          ./scripts/Resolve-NexusTarget.ps1 -ConfigPath .github/nexus-files.json -Package $env:PACKAGE -HeadRef $headRef
       - name: Require an approval gate on the nexus environment
         if: steps.target.outputs.file_id != ''
         shell: pwsh
