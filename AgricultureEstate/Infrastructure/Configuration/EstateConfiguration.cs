@@ -1,14 +1,14 @@
 namespace AgricultureEstate
 {
     /// <summary>
-    /// Current values of the mod's settings, falling back to <see cref="DefaultEstateSettings"/> when MCM
-    /// is not loaded. Read on every use, so changes in MCM apply immediately.
+    /// Current values of the mod's settings, from MCM or, without it, <see cref="FileEstateSettings"/>. Falls back to
+    /// <see cref="DefaultEstateSettings"/>. Read on every use, so changes in MCM apply immediately.
     /// </summary>
     internal static class EstateConfiguration
     {
         private static readonly IEstateSettings Defaults = new DefaultEstateSettings();
 
-        /// <summary>Where the settings come from; null without MCM. Set by <see cref="McmIntegration"/>.</summary>
+        /// <summary>Where the settings come from; null for the defaults. Set by <see cref="McmIntegration"/>.</summary>
         internal static IEstateSettingsSource? Source { get; set; }
 
         private static IEstateSettings Current => Source?.Current ?? Defaults;
